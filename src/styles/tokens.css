@@ -1,0 +1,94 @@
+/* DEXTRO Design System Tokens */
+:root {
+  /* Primary: Deep Indigo & Electric Purple */
+  --dx-indigo-50: #eef2ff;
+  --dx-indigo-100: #e0e7ff;
+  --dx-indigo-500: #6366f1;
+  --dx-indigo-600: #4f46e5;
+  --dx-indigo-700: #4338ca;
+  --dx-indigo-800: #2b388f;
+  --dx-indigo-900: #1e2970;
+  --dx-indigo-950: #14194a;
+
+  --dx-purple-500: #8b5cf6;
+  --dx-purple-600: #7c3aed;
+  --dx-purple-700: #6d28d9;
+
+  /* Secondary: Turquoise-Teal & Bright Blue */
+  --dx-teal-50: #f0fdfa;
+  --dx-teal-100: #ccfbf1;
+  --dx-teal-500: #14b8a6;
+  --dx-teal-600: #0d9488;
+  --dx-teal-700: #0f766e;
+  --dx-blue-500: #3b82f6;
+  --dx-aqua-400: #22d3ee;
+
+  /* Accents: Sunny Yellow (Primary CTA), Vibrant Orange, Fresh Green, Coral Pink */
+  --dx-yellow-100: #fef9c3;
+  --dx-yellow-300: #fde047;
+  --dx-yellow-400: #facc15;
+  --dx-amber-500: #f59e0b;
+  --dx-amber-950: #422006;
+
+  --dx-orange-500: #f97316;
+  --dx-green-500: #22c55e;
+  --dx-coral-500: #fb7185;
+  --dx-pink-500: #ec4899;
+
+  /* Surfaces */
+  --dx-bg-canvas: #f5f7ff;
+  --dx-bg-pastel: #eef2ff;
+  --dx-bg-surface: #ffffff;
+  --dx-bg-space: radial-gradient(circle at 20% 10%, #3b2d8b 0%, #1c1b54 45%, #11123b 100%);
+
+  --dx-text-primary: #14194a;
+  --dx-text-body: #2d3748;
+  --dx-text-muted: #556279;
+
+  /* Typography */
+  --dx-font-heading: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --dx-font-body: 'Nunito', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --dx-font-dyslexia: 'Lexend', 'Nunito', system-ui, sans-serif;
+
+  /* Grade Band Defaults */
+  --dx-radius-card: 22px;
+  --dx-radius-btn: 9999px;
+  --dx-shadow-card: 0 14px 32px -10px rgba(30, 41, 112, 0.14);
+  --dx-card-border: rgba(99, 102, 241, 0.22);
+  --dx-band-ring: rgba(99, 102, 241, 0.28);
+}
+
+/* Foundation (Classes 1-7): Candy-tactile, warm glowing borders, large touch targets */
+[data-band='foundation'] {
+  --dx-radius-card: 28px;
+  --dx-bg-canvas: #f8f7ff;
+  --dx-shadow-card: 0 18px 36px -10px rgba(245, 158, 11, 0.18), 0 8px 18px -6px rgba(124, 58, 237, 0.12);
+  --dx-card-border: rgba(245, 158, 11, 0.36);
+  --dx-band-ring: rgba(250, 204, 21, 0.45);
+}
+
+/* Explorer (Classes 8-10): Electric cyan-indigo tactical crispness */
+[data-band='explorer'] {
+  --dx-radius-card: 20px;
+  --dx-bg-canvas: #f4f7ff;
+  --dx-shadow-card: 0 14px 32px -10px rgba(13, 148, 136, 0.16);
+  --dx-card-border: rgba(20, 184, 166, 0.3);
+  --dx-band-ring: rgba(20, 184, 166, 0.35);
+}
+
+/* Achiever (Classes 11-12): Mature, crisp studio/rank discipline */
+[data-band='achiever'] {
+  --dx-radius-card: 16px;
+  --dx-bg-canvas: #f2f5fc;
+  --dx-shadow-card: 0 10px 26px -10px rgba(20, 25, 74, 0.14);
+  --dx-card-border: rgba(79, 70, 229, 0.26);
+  --dx-band-ring: rgba(99, 102, 241, 0.3);
+}
+
+[data-theme='dark'] {
+  --dx-bg-canvas: #0f1330;
+  --dx-bg-surface: #181e45;
+  --dx-text-primary: #f8fafc;
+  --dx-text-body: #e2e8f0;
+  --dx-text-muted: #94a3b8;
+}

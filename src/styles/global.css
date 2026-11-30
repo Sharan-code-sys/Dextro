@@ -1,0 +1,394 @@
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-size: 16px;
+  }
+
+  html[data-larger-text='true'] {
+    font-size: 18px;
+  }
+
+  body {
+    font-family: var(--dx-font-body);
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--dx-text-body);
+    background-color: var(--dx-bg-canvas);
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  [data-dyslexia='true'] body,
+  [data-dyslexia='true'] h1,
+  [data-dyslexia='true'] h2,
+  [data-dyslexia='true'] h3,
+  [data-dyslexia='true'] p,
+  [data-dyslexia='true'] span,
+  [data-dyslexia='true'] a,
+  [data-dyslexia='true'] label,
+  [data-dyslexia='true'] select,
+  [data-dyslexia='true'] button,
+  [data-dyslexia='true'] input {
+    font-family: var(--dx-font-dyslexia) !important;
+    letter-spacing: 0.03em;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--dx-font-heading);
+    color: var(--dx-text-primary);
+    letter-spacing: -0.02em;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid rgba(250, 204, 21, 0.9);
+    outline-offset: 2px;
+  }
+}
+
+.dx-skip-link {
+  position: absolute;
+  top: -52px;
+  left: 16px;
+  z-index: 200;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: #1e2970;
+  color: #ffffff;
+  font-family: var(--dx-font-heading);
+  font-weight: 700;
+  transition: top 150ms ease;
+}
+
+.dx-skip-link:focus {
+  top: 12px;
+}
+
+.dx-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Plixie Space Immersion Mode */
+.dx-space-canvas {
+  background: var(--dx-bg-space);
+  color: #f8fafc;
+}
+
+.dx-glass-dark {
+  background: rgba(30, 34, 92, 0.68);
+  backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(165, 180, 252, 0.24);
+  box-shadow: 0 18px 40px -12px rgba(9, 11, 36, 0.55);
+}
+
+.dx-glass-light {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(224, 231, 255, 0.9);
+  box-shadow: var(--dx-shadow-card);
+}
+
+/* Cyber Kids 3D Pressable Depth + Glossy Sheen */
+.dx-3d-btn {
+  border-bottom-width: 4px;
+  transition:
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 130ms ease,
+    filter 130ms ease;
+}
+
+.dx-3d-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.dx-btn-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 100%
+  );
+  transform: translateX(-160%) skewX(-18deg);
+  pointer-events: none;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dx-btn-sheen:hover:not(:disabled)::after {
+  transform: translateX(300%) skewX(-18deg);
+}
+
+/* Interactive Card Depth & Band-Tailored Surface Headers */
+.dx-surface-card {
+  box-shadow: var(--dx-shadow-card);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+.dx-card-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 20px 38px -12px rgba(30, 41, 112, 0.2);
+}
+
+[data-band='foundation'] .dx-band-banner {
+  background: linear-gradient(125deg, #fff8dc 0%, #fffbeb 48%, #f0fdfa 100%);
+  border: 2px solid rgba(251, 191, 36, 0.55);
+  border-radius: 30px;
+}
+
+[data-band='explorer'] .dx-band-banner {
+  background: linear-gradient(125deg, #eef2ff 0%, #f0fdfa 55%, #ecfeff 100%);
+  border: 2px solid rgba(20, 184, 166, 0.35);
+  border-radius: 22px;
+}
+
+[data-band='achiever'] .dx-band-banner {
+  background: linear-gradient(125deg, #ffffff 0%, #f1f5f9 55%, #eef2ff 100%);
+  border: 1.5px solid rgba(79, 70, 229, 0.25);
+  border-radius: 18px;
+}
+
+[data-theme='dark'] .dx-band-banner {
+  background: linear-gradient(125deg, #1b2252 0%, #17234d 55%, #122c44 100%) !important;
+  border-color: rgba(129, 140, 248, 0.35) !important;
+  color: #f8fafc !important;
+}
+
+/* Active Quest Node Halo Pulse */
+@keyframes dxNodeHalo {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55), 0 12px 28px -6px rgba(245, 158, 11, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(250, 204, 21, 0), 0 16px 32px -4px rgba(245, 158, 11, 0.65);
+  }
+}
+
+.dx-node-halo {
+  animation: dxNodeHalo 2.2s ease-in-out infinite;
+}
+
+/* Dark theme adjustments for Cyber Kids card shell */
+[data-theme='dark'] .dx-app-shell {
+  background-color: #0f1330;
+  color: #e2e8f0;
+}
+
+[data-theme='dark'] .dx-topbar {
+  background-color: #161b40 !important;
+  border-color: #2e376f !important;
+  color: #f8fafc !important;
+}
+
+[data-theme='dark'] .dx-surface-card {
+  background-color: #181e45 !important;
+  border-color: #2e376f !important;
+  color: #e2e8f0 !important;
+}
+
+[data-theme='dark'] .dx-surface-card h1,
+[data-theme='dark'] .dx-surface-card h2,
+[data-theme='dark'] .dx-surface-card h3,
+[data-theme='dark'] .dx-surface-card strong {
+  color: #f8fafc;
+}
+
+.dx-high-contrast {
+  filter: contrast(1.12);
+}
+
+.dx-high-contrast .dx-surface-card {
+  border-width: 2px !important;
+  border-color: #1e2970 !important;
+}
+
+/* Subtle GPU animations */
+@keyframes dxPulseGlow {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+
+.dx-flame-pulse {
+  animation: dxPulseGlow 2.2s ease-in-out infinite;
+}
+
+@keyframes dxStarDrift {
+  0% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+  100% {
+    transform: translateY(0px);
+  }
+}
+
+.dx-star-drift {
+  animation: dxStarDrift 8s ease-in-out infinite;
+}
+
+@keyframes dxCoinFall {
+  0% {
+    transform: translateY(-16px) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(28px) rotate(24deg);
+    opacity: 0;
+  }
+}
+
+.dx-coin-fall {
+  animation: dxCoinFall 3.2s ease-in-out infinite;
+}
+
+/* Interactive cursor-following ambient spotlight & colorful per-page backgrounds */
+.dx-interactive-stage {
+  position: relative;
+  --dx-mx: 50%;
+  --dx-my: 24%;
+  transition: background 400ms ease;
+}
+
+.dx-interactive-stage::before {
+  content: '';
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(
+    520px circle at var(--dx-mx) var(--dx-my),
+    var(--dx-spot-color, rgba(99, 102, 241, 0.14)),
+    transparent 70%
+  );
+  transition: opacity 250ms ease;
+}
+
+.dx-bg-public {
+  --dx-spot-color: rgba(251, 146, 60, 0.16);
+  background: linear-gradient(135deg, #fffaf0 0%, #fef3c7 28%, #ffe4e6 64%, #e0f2fe 100%);
+}
+
+.dx-bg-dashboard {
+  --dx-spot-color: rgba(245, 158, 11, 0.15);
+  background: linear-gradient(135deg, #fffbeb 0%, #f0fdf4 48%, #e0f2fe 100%);
+}
+
+.dx-bg-quests {
+  --dx-spot-color: rgba(249, 115, 22, 0.15);
+  background: linear-gradient(135deg, #fff7ed 0%, #fdf2f8 50%, #ede9fe 100%);
+}
+
+.dx-bg-store {
+  --dx-spot-color: rgba(245, 158, 11, 0.16);
+  background: linear-gradient(135deg, #fef3c7 0%, #fffbeb 46%, #ffe4e6 100%);
+}
+
+.dx-bg-achievements {
+  --dx-spot-color: rgba(234, 179, 8, 0.15);
+  background: linear-gradient(135deg, #fef9c3 0%, #fffaf0 46%, #e0e7ff 100%);
+}
+
+.dx-bg-leaderboard {
+  --dx-spot-color: rgba(139, 92, 246, 0.14);
+  background: linear-gradient(135deg, #f3e8ff 0%, #fff1f2 50%, #d1fae5 100%);
+}
+
+.dx-bg-analytics {
+  --dx-spot-color: rgba(6, 182, 212, 0.14);
+  background: linear-gradient(135deg, #ecfeff 0%, #fffdf5 52%, #e0e7ff 100%);
+}
+
+.dx-bg-friends {
+  --dx-spot-color: rgba(244, 114, 182, 0.15);
+  background: linear-gradient(135deg, #fff1f2 0%, #fff7ed 50%, #e0f2fe 100%);
+}
+
+.dx-bg-tutor {
+  --dx-spot-color: rgba(20, 184, 166, 0.15);
+  background: linear-gradient(135deg, #ecfdf5 0%, #fffdf7 48%, #f3e8ff 100%);
+}
+
+.dx-bg-utility {
+  --dx-spot-color: rgba(99, 102, 241, 0.12);
+  background: linear-gradient(135deg, #faf8f5 0%, #eef2ff 50%, #ecfdf5 100%);
+}
+
+.dx-bg-journey {
+  --dx-spot-color: rgba(56, 189, 248, 0.18);
+  background: radial-gradient(circle at 18% 12%, #4338ca 0%, #2e1065 44%, #0f172a 100%);
+  color: #f8fafc;
+}
+
+.dx-bg-lesson {
+  --dx-spot-color: rgba(34, 211, 238, 0.18);
+  background: linear-gradient(145deg, #1e1b4b 0%, #1d4ed8 46%, #0f766e 100%);
+  color: #f8fafc;
+}
+
+.dx-bg-practice {
+  --dx-spot-color: rgba(250, 204, 21, 0.18);
+  background: linear-gradient(135deg, #311b6b 0%, #4c1d95 36%, #0f5257 76%, #115e59 100%);
+  color: #f8fafc;
+}
+
+.dx-bg-companion {
+  --dx-spot-color: rgba(244, 114, 182, 0.2);
+  background: linear-gradient(145deg, #271a58 0%, #581c87 48%, #0f766e 100%);
+  color: #f8fafc;
+}
+
+[data-theme='dark'] .dx-interactive-stage:not(.dx-bg-journey):not(.dx-bg-lesson):not(.dx-bg-practice):not(.dx-bg-companion) {
+  background: linear-gradient(135deg, #0f1330 0%, #161d45 55%, #11243c 100%);
+  color: #e2e8f0;
+}
+
+[data-reduced-motion='true'] *,
+[data-reduced-motion='true'] *::before,
+[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
