@@ -1,4 +1,4 @@
-import { REWARD_TABLE, STAR_THRESHOLDS } from '../data/levels';
+import { REWARD_TABLE, STAR_THRESHOLDS, getStreakBoostInfo } from '../data/levels';
 
 export function computeStarsFromAccuracy(accuracyPct) {
   if (accuracyPct >= STAR_THRESHOLDS.THREE_STARS) return 3;
@@ -56,5 +56,42 @@ export function calculateLessonReward({
     coins,
     isFirstAttempt,
     improved: improvedStars || improvedScore,
+  };
+}
+
+/**
+ * Single authoritative lesson reward calculator shared by LessonPage display and GameContext reducer.
+ */
+export function computeLessonOutcome({
+  nodeType = 'lesson',
+  accuracy = 0,
+  previousRecord = null,
+  correctCount = 0,
+  streak = 0,
+  isWorldFinal = false,
+}) {
+  const safeAccuracy = Math.max(0, Math.min(100, Number(accuracy) || 0));
+  const safeCorrect = Math.max(0, Number(correctCount) || 0);
+  const reward = calculateLessonReward({
+    nodeType,
+    accuracy: safeAccuracy,
+    previousRecord,
+    isWorldFinalUnlock: Boolean(isWorldFinal),
+  });
+
+  const answerXp = safeCorrect * REWARD_TABLE.CORRECT_ANSWER.xp;
+  const baseXp = reward.xp + answerXp;
+  const boost = getStreakBoostInfo(streak);
+  const totalXp = Math.round(baseXp * boost.multiplier);
+
+  return {
+    ...reward,
+    answerXp,
+    baseXp,
+    totalXp,
+    totalCoins: reward.coins,
+    boostMultiplier: boost.multiplier,
+    boostBonusPct: boost.bonusPct,
+    boostTierLabel: boost.tierLabel,
   };
 }

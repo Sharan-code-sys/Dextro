@@ -10,6 +10,7 @@ import {
   STREAK_MILESTONES,
   getStreakBoostInfo,
 } from '../data/levels';
+import { QUEST_DEFINITIONS } from '../data/quests';
 import { getPracticeHighFiveMilestone } from '../data/animals';
 import { LEARNING_WORLDS } from '../data/worlds';
 import { DEX_RESPONSES, WORLD_PROFILES } from '../data/platformData';
@@ -19,7 +20,19 @@ import {
   getLocalDayKey,
   getMondayWeekKey,
 } from '../utils/dates';
-import { calculateLessonReward } from '../utils/scoring';
+import { computeLessonOutcome } from '../utils/scoring';
+import {
+  buildBandLeaderboard,
+  getAccuracyStats,
+  getBandSubjectProgress,
+  getMonthlyTrendData,
+  getNodeStudyMinutes,
+  getTotalStudyMinutes,
+  getWeeklyProgressData,
+  reconcileCalendarRollover,
+  recordDailyActivityEntry,
+  syncWeeklyXpHistoryEntry,
+} from '../utils/analytics';
 import {
   clearUserPersistedState,
   loadUserPersistedState,
@@ -49,6 +62,11 @@ function buildDefaultState() {
     sessionXp: 0,
     sessionLessons: 0,
     sessionPractice: 0,
+    dailyHighAccuracyCount: 0,
+    weeklyLessons: 0,
+    weeklyCompletedLessonIds: [],
+    dailyActivityLog: {},
+    weeklyXpHistory: {},
     completedLessons: {},
     pausedLessons: {},
     practiceHistory: [],
@@ -119,34 +137,46 @@ function buildDefaultState() {
 function computeProgressMetrics(state) {
   const completedLessons = state?.completedLessons || {};
   const completedKeys = Object.keys(completedLessons);
-  const totalStars = Object.values(completedLessons).reduce(
+  const completedValues = Object.values(completedLessons);
+  const totalStars = completedValues.reduce(
     (sum, item) => sum + (item?.stars || 0),
     0
   );
+  const lessonPerfectScores = completedValues.filter(
+    (item) => Number(item?.accuracy) === 100
+  ).length;
 
-  let worldsUnlocked = 1;
-  for (let i = 0; i < LEARNING_WORLDS.length - 1; i += 1) {
-    const w = LEARNING_WORLDS[i];
+  // Earned worlds unlocked ignores QA settings.unlockAllDemoWorlds so QA toggles never award real achievements
+  const clearedWorldBosses = LEARNING_WORLDS.filter((w) => {
     const lastNode = w.nodes[w.nodes.length - 1];
-    if (completedLessons[lastNode.id] || state?.settings?.unlockAllDemoWorlds) {
-      worldsUnlocked = Math.max(worldsUnlocked, i + 2);
-    } else {
-      break;
-    }
-  }
-  if (state?.settings?.unlockAllDemoWorlds) {
-    worldsUnlocked = LEARNING_WORLDS.length;
-  }
+    return Boolean(lastNode && completedLessons[lastNode.id]);
+  }).length;
+  const worldsUnlocked = Math.min(LEARNING_WORLDS.length, 1 + clearedWorldBosses);
+
+  const weeklyCompletedIds = Array.isArray(state?.weeklyCompletedLessonIds)
+    ? state.weeklyCompletedLessonIds
+    : [];
+  const weeklyData = getWeeklyProgressData(
+    state?.dailyActivityLog,
+    state?.currentDayKey
+  );
+  const hasTodayActivity =
+    (state?.sessionLessons || 0) > 0 ||
+    (state?.sessionPractice || 0) > 0 ||
+    Boolean(state?.currentDayKey && state?.lastActiveDayKey === state?.currentDayKey);
 
   return {
     xp: state?.xp || 0,
+    weeklyXp: weeklyData.weeklyXp,
     streak: state?.streak || 0,
-    streakCheck: state?.lastActiveDayKey === state?.currentDayKey ? 1 : 0,
+    streakCheck: hasTodayActivity ? 1 : 0,
     sessionXp: state?.sessionXp || 0,
     sessionLessons: state?.sessionLessons || 0,
+    weeklyLessons: weeklyCompletedIds.length,
     completedLessonsTotal: completedKeys.length,
+    dailyHighAccuracyCount: state?.dailyHighAccuracyCount || 0,
     highAccuracyCount: state?.highAccuracyCount || 0,
-    perfectScores: state?.perfectScores || 0,
+    perfectScores: lessonPerfectScores,
     practiceCompleted: Array.isArray(state?.practiceHistory) ? state.practiceHistory.length : 0,
     sessionPractice: state?.sessionPractice || 0,
     scienceLessonsDone: state?.scienceLessonsDone || 0,
@@ -219,7 +249,15 @@ function syncNotifications(state) {
     : challengeNotifications;
 }
 
-function evaluateAchievementsAndLevel(state, xpDelta, coinDelta, toastMsg, markActivity = false) {
+function evaluateAchievementsAndLevel(
+  state,
+  xpDelta,
+  coinDelta,
+  toastMsg,
+  markActivity = false,
+  activityMeta = { mins: 0, lessons: 0, practice: 0 }
+) {
+  const prevXp = state.xp;
   const prevLevel = getLevelInfo(state.xp);
 
   // Daily coin cap check
@@ -278,7 +316,7 @@ function evaluateAchievementsAndLevel(state, xpDelta, coinDelta, toastMsg, markA
     }
   }
 
-  let draft = {
+  const draft = {
     ...state,
     xp: nextXp,
     coins: nextCoins,
@@ -295,13 +333,17 @@ function evaluateAchievementsAndLevel(state, xpDelta, coinDelta, toastMsg, markA
   };
 
   const metrics = computeProgressMetrics(draft);
+  const alreadyUnlocked = new Set(
+    Array.isArray(draft.unlockedAchievementIds) ? draft.unlockedAchievementIds : []
+  );
   const newlyUnlocked = [];
 
   for (const ach of ACHIEVEMENTS_CATALOG) {
     if (
-      !draft.unlockedAchievementIds.includes(ach.id) &&
+      !alreadyUnlocked.has(ach.id) &&
       (metrics[ach.metricKey] || 0) >= ach.target
     ) {
+      alreadyUnlocked.add(ach.id);
       newlyUnlocked.push(ach);
       nextXp += ach.xpReward;
       const bonusCap = applyDailyCoinCap(ach.coinReward, nextCoinsToday);
@@ -309,6 +351,20 @@ function evaluateAchievementsAndLevel(state, xpDelta, coinDelta, toastMsg, markA
       nextCoinsToday += bonusCap.granted;
     }
   }
+
+  const totalXpAdded = Math.max(0, nextXp - prevXp);
+  const logDayKey = draft.currentDayKey || nextLastActive;
+  const nextDailyActivityLog = recordDailyActivityEntry(draft.dailyActivityLog, logDayKey, {
+    xp: totalXpAdded,
+    mins: activityMeta?.mins || 0,
+    lessons: activityMeta?.lessons || 0,
+    practice: activityMeta?.practice || 0,
+  });
+  const nextWeeklyXpHistory = syncWeeklyXpHistoryEntry(
+    draft.weeklyXpHistory,
+    nextDailyActivityLog,
+    draft.currentWeekKey
+  );
 
   const nextLevel = getLevelInfo(nextXp);
   const leveledUp = nextLevel.level > prevLevel.level;
@@ -321,10 +377,9 @@ function evaluateAchievementsAndLevel(state, xpDelta, coinDelta, toastMsg, markA
     xp: nextXp,
     coins: nextCoins,
     coinsEarnedToday: nextCoinsToday,
-    unlockedAchievementIds: [
-      ...draft.unlockedAchievementIds,
-      ...newlyUnlocked.map((a) => a.id),
-    ],
+    dailyActivityLog: nextDailyActivityLog,
+    weeklyXpHistory: nextWeeklyXpHistory,
+    unlockedAchievementIds: Array.from(alreadyUnlocked),
     achievementPopup: newlyUnlocked[0] || draft.achievementPopup,
     levelUpEvent: leveledUp
       ? {
@@ -347,48 +402,84 @@ function evaluateAchievementsAndLevel(state, xpDelta, coinDelta, toastMsg, markA
 function gameReducer(state, action) {
   switch (action.type) {
     case 'COMPLETE_LESSON_NODE': {
-      const { lessonId, nodeType, subject, correctCount, accuracy, isWorldFinal } = action.payload;
-      const previousRecord = state.completedLessons[lessonId];
-      const reward = calculateLessonReward({
+      const baseState = reconcileCalendarRollover(state, state.dayOffset, {
+        isSimulated: false,
+      });
+      const { lessonId, nodeType, subject, correctCount, accuracy, isWorldFinal, durationMins } =
+        action.payload;
+      const previousRecord = baseState.completedLessons[lessonId];
+      const reward = computeLessonOutcome({
         nodeType,
         accuracy,
         previousRecord,
-        isWorldFinalUnlock: isWorldFinal,
+        correctCount,
+        streak: baseState.streak,
+        isWorldFinal,
       });
 
-      const answerXp = correctCount * REWARD_TABLE.CORRECT_ANSWER.xp;
-      const boost = getStreakBoostInfo(state.streak);
-      const baseLessonXp = reward.xp + answerXp;
-      const totalXpGain = Math.round(baseLessonXp * boost.multiplier);
-      const totalCoinGain = reward.coins;
-      const boostLabel = boost.bonusPct > 0 ? ` (incl. +${boost.bonusPct}% Streak Boost!)` : '';
+      const totalXpGain = reward.totalXp;
+      const totalCoinGain = reward.totalCoins;
+      const boostLabel =
+        reward.boostBonusPct > 0 ? ` (incl. +${reward.boostBonusPct}% Streak Boost!)` : '';
 
       const updatedCompleted = {
-        ...state.completedLessons,
+        ...baseState.completedLessons,
         [lessonId]: {
           stars: reward.bestStars,
           accuracy: reward.bestAccuracy,
-          completedAt: state.currentDayKey,
+          completedAt: previousRecord?.completedAt || baseState.currentDayKey,
         },
       };
 
-      const nextPaused = { ...state.pausedLessons };
+      const nextPaused = { ...baseState.pausedLessons };
       delete nextPaused[lessonId];
 
-      const isSci = String(subject).toLowerCase().includes('science') || String(subject).toLowerCase().includes('physics') || String(subject).toLowerCase().includes('chem');
+      const isSci =
+        String(subject).toLowerCase().includes('science') ||
+        String(subject).toLowerCase().includes('physics') ||
+        String(subject).toLowerCase().includes('chem');
       const isChap = nodeType === 'checkpoint' || nodeType === 'miniboss' || nodeType === 'boss';
 
+      const prevWeeklyIds = Array.isArray(baseState.weeklyCompletedLessonIds)
+        ? baseState.weeklyCompletedLessonIds
+        : [];
+      const nextWeeklyIds =
+        !previousRecord && !prevWeeklyIds.includes(lessonId)
+          ? [...prevWeeklyIds, lessonId]
+          : prevWeeklyIds;
+
+      const isHighAcc = Number(accuracy) >= 90;
+      const lessonMins = getNodeStudyMinutes(lessonId, durationMins);
+
       const nextDraft = {
-        ...state,
+        ...baseState,
         completedLessons: updatedCompleted,
         pausedLessons: nextPaused,
-        sessionLessons: reward.isFirstAttempt ? state.sessionLessons + 1 : state.sessionLessons,
-        highAccuracyCount: accuracy >= 90 ? state.highAccuracyCount + 1 : state.highAccuracyCount,
-        perfectScores: accuracy === 100 ? state.perfectScores + 1 : state.perfectScores,
-        scienceLessonsDone: reward.isFirstAttempt && isSci ? state.scienceLessonsDone + 1 : state.scienceLessonsDone,
-        chaptersCompleted: reward.isFirstAttempt && isChap ? state.chaptersCompleted + 1 : state.chaptersCompleted,
+        sessionLessons: reward.isFirstAttempt
+          ? baseState.sessionLessons + 1
+          : baseState.sessionLessons,
+        weeklyCompletedLessonIds: nextWeeklyIds,
+        weeklyLessons: nextWeeklyIds.length,
+        dailyHighAccuracyCount: isHighAcc
+          ? (baseState.dailyHighAccuracyCount || 0) + 1
+          : baseState.dailyHighAccuracyCount || 0,
+        highAccuracyCount: isHighAcc
+          ? baseState.highAccuracyCount + 1
+          : baseState.highAccuracyCount,
+        perfectScores:
+          reward.isFirstAttempt && Number(accuracy) === 100
+            ? baseState.perfectScores + 1
+            : baseState.perfectScores,
+        scienceLessonsDone:
+          reward.isFirstAttempt && isSci
+            ? baseState.scienceLessonsDone + 1
+            : baseState.scienceLessonsDone,
+        chaptersCompleted:
+          reward.isFirstAttempt && isChap
+            ? baseState.chaptersCompleted + 1
+            : baseState.chaptersCompleted,
         companion: {
-          ...state.companion,
+          ...baseState.companion,
           mood: 'celebrating',
           lastReaction: `Awesome! ${reward.newStars}/3 stars earned (${accuracy}% accuracy)!`,
         },
@@ -400,7 +491,11 @@ function gameReducer(state, action) {
           ? `Score improved! +${totalXpGain} XP${boostLabel}`
           : `Replayed lesson (+${totalXpGain} XP${boostLabel}). Improve stars for bonus rewards!`;
 
-      return evaluateAchievementsAndLevel(nextDraft, totalXpGain, totalCoinGain, msg, true);
+      return evaluateAchievementsAndLevel(nextDraft, totalXpGain, totalCoinGain, msg, true, {
+        mins: lessonMins,
+        lessons: reward.isFirstAttempt ? 1 : 0,
+        practice: 0,
+      });
     }
 
     case 'SAVE_PAUSED_LESSON': {
@@ -415,35 +510,58 @@ function gameReducer(state, action) {
     }
 
     case 'RECORD_PRACTICE': {
-      const { mode, modeId, title, scoreText, accuracy, correctCount, completedAtMs } =
+      const baseState = reconcileCalendarRollover(state, state.dayOffset, {
+        isSimulated: false,
+      });
+      const { mode, modeId, title, scoreText, accuracy, correctCount, completedAtMs, durationMins } =
         action.payload;
       const PRACTICE_ORDER = ['quiz', 'memory', 'word', 'logic', 'timed'];
       const cooldownExpired =
-        state.practiceCooldownUntil && completedAtMs && completedAtMs >= state.practiceCooldownUntil;
+        baseState.practiceCooldownUntil &&
+        completedAtMs &&
+        completedAtMs >= baseState.practiceCooldownUntil;
       const currentModes = cooldownExpired
         ? []
-        : Array.isArray(state.completedPracticeModes)
-          ? state.completedPracticeModes
+        : Array.isArray(baseState.completedPracticeModes)
+          ? baseState.completedPracticeModes
           : [];
 
-      const boost = getStreakBoostInfo(state.streak);
-      const basePracticeXp = REWARD_TABLE.COMPLETE_QUIZ.xp + correctCount * REWARD_TABLE.CORRECT_ANSWER.xp;
+      const isCircuitMode = Boolean(modeId && PRACTICE_ORDER.includes(modeId));
+      if (isCircuitMode && currentModes.includes(modeId)) {
+        return {
+          ...baseState,
+          toast: {
+            id: `pr-dup-${modeId}-${baseState.currentDayKey}`,
+            message: `${mode} already completed in this 5-stage circuit! Play remaining stages for new rewards.`,
+          },
+        };
+      }
+
+      const boost = getStreakBoostInfo(baseState.streak);
+      const basePracticeXp =
+        REWARD_TABLE.COMPLETE_QUIZ.xp +
+        (Math.max(0, Number(correctCount) || 0) * REWARD_TABLE.CORRECT_ANSWER.xp);
       const xpGain = Math.round(basePracticeXp * boost.multiplier);
       const coinGain = REWARD_TABLE.COMPLETE_QUIZ.coins;
       const boostNote = boost.bonusPct > 0 ? ` (+${boost.bonusPct}% Streak Boost!)` : '';
+      const practiceMins =
+        Number.isFinite(Number(durationMins)) && Number(durationMins) > 0
+          ? Math.round(Number(durationMins))
+          : 3;
 
       const entry = {
-        id: `pr-${state.practiceHistory.length + 1}-${state.xp}`,
+        id: `pr-${baseState.practiceHistory.length + 1}-${baseState.xp}`,
         mode,
         title,
         scoreText,
         xp: xpGain,
         coins: coinGain,
-        when: state.currentDayKey,
+        mins: practiceMins,
+        when: baseState.currentDayKey,
       };
 
       const nextModes =
-        modeId && PRACTICE_ORDER.includes(modeId) && !currentModes.includes(modeId)
+        isCircuitMode && !currentModes.includes(modeId)
           ? [...currentModes, modeId]
           : currentModes;
       const allModesDone = nextModes.length >= PRACTICE_ORDER.length;
@@ -452,20 +570,26 @@ function gameReducer(state, action) {
           ? completedAtMs + 24 * 60 * 60 * 1000
           : cooldownExpired
             ? null
-            : state.practiceCooldownUntil;
+            : baseState.practiceCooldownUntil;
+
+      const isHighAcc = Number(accuracy) >= 90;
 
       const nextDraft = {
-        ...state,
-        practiceHistory: [entry, ...state.practiceHistory].slice(0, 40),
+        ...baseState,
+        practiceHistory: [entry, ...baseState.practiceHistory].slice(0, 40),
         totalPracticeSessions:
-          Math.max(state.totalPracticeSessions || 0, state.practiceHistory.length) + 1,
+          Math.max(baseState.totalPracticeSessions || 0, baseState.practiceHistory.length) + 1,
         completedPracticeModes: nextModes,
         practiceCooldownUntil: nextCooldownUntil,
-        sessionPractice: state.sessionPractice + 1,
-        highAccuracyCount: accuracy >= 90 ? state.highAccuracyCount + 1 : state.highAccuracyCount,
-        perfectScores: accuracy === 100 ? state.perfectScores + 1 : state.perfectScores,
+        sessionPractice: baseState.sessionPractice + 1,
+        dailyHighAccuracyCount: isHighAcc
+          ? (baseState.dailyHighAccuracyCount || 0) + 1
+          : baseState.dailyHighAccuracyCount || 0,
+        highAccuracyCount: isHighAcc
+          ? baseState.highAccuracyCount + 1
+          : baseState.highAccuracyCount,
         companion: {
-          ...state.companion,
+          ...baseState.companion,
           mood: 'excited',
           lastReaction: allModesDone
             ? 'All 5 Practice Arena challenges complete! Rest 24 hours before the next circuit!'
@@ -482,7 +606,8 @@ function gameReducer(state, action) {
         xpGain,
         coinGain,
         rewardMsg,
-        true
+        true,
+        { mins: practiceMins, lessons: 0, practice: 1 }
       );
     }
 
@@ -545,22 +670,41 @@ function gameReducer(state, action) {
     }
 
     case 'CLAIM_QUEST': {
-      const { quest } = action.payload;
-      if (state.claimedQuestIds.includes(quest.id)) return state;
+      const baseState = reconcileCalendarRollover(state, state.dayOffset, {
+        isSimulated: false,
+      });
+      const requestedId = action.payload?.quest?.id;
+      const questDef = QUEST_DEFINITIONS.find((q) => q.id === requestedId);
+      if (!questDef) return baseState;
+      if (baseState.claimedQuestIds.includes(questDef.id)) return baseState;
+
+      const metrics = computeProgressMetrics(baseState);
+      const currentProgress = metrics[questDef.metricKey] || 0;
+      if (currentProgress < questDef.target) {
+        return {
+          ...baseState,
+          toast: {
+            id: `q-lock-${questDef.id}-${currentProgress}`,
+            message: `Complete "${questDef.title}" (${currentProgress}/${questDef.target}) before claiming.`,
+          },
+        };
+      }
 
       const xpGain =
-        quest.period === 'weekly'
+        questDef.xpReward ??
+        (questDef.period === 'weekly'
           ? REWARD_TABLE.COMPLETE_WEEKLY_QUEST.xp
-          : REWARD_TABLE.COMPLETE_DAILY_QUEST.xp;
+          : REWARD_TABLE.COMPLETE_DAILY_QUEST.xp);
       const coinGain =
-        quest.period === 'weekly'
+        questDef.coinReward ??
+        (questDef.period === 'weekly'
           ? REWARD_TABLE.COMPLETE_WEEKLY_QUEST.coins
-          : REWARD_TABLE.COMPLETE_DAILY_QUEST.coins;
+          : REWARD_TABLE.COMPLETE_DAILY_QUEST.coins);
 
       return evaluateAchievementsAndLevel(
         {
-          ...state,
-          claimedQuestIds: [...state.claimedQuestIds, quest.id],
+          ...baseState,
+          claimedQuestIds: [...baseState.claimedQuestIds, questDef.id],
         },
         xpGain,
         coinGain,
@@ -652,76 +796,42 @@ function gameReducer(state, action) {
     }
 
     case 'SIMULATE_NEXT_DAY': {
-      const nextOffset = state.dayOffset + 1;
-      const nextDayKey = getLocalDayKey(nextOffset);
-      const nextWeekKey = getMondayWeekKey(nextOffset);
-      const weekChanged = nextWeekKey !== state.currentWeekKey;
-
-      // Keep daily quests fresh, reset weekly quests on Monday, auto-apply freeze if previous day missed
-      const missedYesterday =
-        state.lastActiveDayKey && daysBetweenDayKeys(state.lastActiveDayKey, nextDayKey) > 1;
-      let nextStreak = state.streak;
-      let nextBrokenStreak = state.brokenStreak || 0;
-      let nextFreezes = state.freeStreakFreezes;
-      let nextFrozenHistory = Array.isArray(state.streakFrozenHistory)
-        ? state.streakFrozenHistory
-        : [];
-      let note = `Simulated next day (${nextDayKey}). Daily quests & 5 AI credits reset!`;
-
-      if (missedYesterday) {
-        if (nextFreezes > 0) {
-          nextFreezes -= 1;
-          const yesterdayKey = getLocalDayKey(state.dayOffset);
-          if (!nextFrozenHistory.includes(yesterdayKey)) {
-            nextFrozenHistory = [...nextFrozenHistory, yesterdayKey].slice(-30);
-          }
-          note = `Next day (${nextDayKey}): Streak Freeze protected your ${nextStreak}-day streak!`;
-        } else {
-          nextBrokenStreak = state.streak >= 2 ? state.streak : 0;
-          nextStreak = 0;
-          note =
-            nextBrokenStreak > 1
-              ? `Next day (${nextDayKey}): Your ${nextBrokenStreak}-day streak paused—use Streak Repair (30 Coins) or study to restart!`
-              : `Next day (${nextDayKey}): Streak paused—complete a lesson to restart!`;
-        }
-      }
-
-      const keptClaimed = weekChanged
-        ? []
-        : state.claimedQuestIds.filter((id) => id.includes('weekly') || id.includes('bonus'));
-
-      const simulatedState = {
-        ...state,
-        dayOffset: nextOffset,
-        currentDayKey: nextDayKey,
-        currentWeekKey: nextWeekKey,
-        coinsEarnedToday: 0,
-        sessionXp: 0,
-        sessionLessons: 0,
-        sessionPractice: 0,
-        completedPracticeModes: [],
-        practiceCooldownUntil: null,
-        aiCreditsRemaining: AI_DAILY_CREDITS,
-        aiCreditsResetAt: null,
-        claimedQuestIds: keptClaimed,
-        streak: nextStreak,
-        longestStreak: Math.max(state.longestStreak || 0, nextStreak),
-        brokenStreak: nextBrokenStreak,
-        streakFrozenHistory: nextFrozenHistory,
-        freeStreakFreezes: nextFreezes,
-        companion: {
-          ...state.companion,
-          mood: missedYesterday ? 'sleepy' : 'happy',
-          lastReaction: missedYesterday
-            ? 'New day! Let’s keep your flame glowing today!'
-            : 'Fresh quests await today!',
-        },
-        toast: { id: `sim-${nextDayKey}`, message: note },
-      };
-
+      const nextOffset = (state.dayOffset || 0) + 1;
+      const rolled = reconcileCalendarRollover(state, nextOffset, {
+        isSimulated: true,
+      });
       return {
-        ...simulatedState,
-        notifications: syncNotifications(simulatedState),
+        ...rolled,
+        notifications: syncNotifications(rolled),
+      };
+    }
+
+    case 'RECONCILE_CALENDAR_ROLLOVER': {
+      const rolled = reconcileCalendarRollover(state, state.dayOffset, {
+        isSimulated: false,
+      });
+      if (rolled === state) return state;
+      return {
+        ...rolled,
+        notifications: syncNotifications(rolled),
+      };
+    }
+
+    case 'LANDING_PREVIEW_BOOST': {
+      // Ephemeral preview-only boost when logged out; never mutates authenticated users' real stats
+      if (state.ownerScopeId) {
+        return {
+          ...state,
+          toast: {
+            id: `preview-auth-${Date.now()}`,
+            message: 'Interactive preview only — complete Journey or Practice sessions to earn real XP!',
+          },
+        };
+      }
+      return {
+        ...state,
+        xp: state.xp + 65,
+        coins: state.coins + 25,
       };
     }
 
@@ -1022,16 +1132,67 @@ export function GameProvider({ children }) {
   }, [state, activeUserId]);
 
   useEffect(() => {
+    if (!activeUserId) return undefined;
+    const checkRollover = () => {
+      const expectedDay = getLocalDayKey(state.dayOffset || 0);
+      const expectedWeek = getMondayWeekKey(state.dayOffset || 0);
+      if (expectedDay !== state.currentDayKey || expectedWeek !== state.currentWeekKey) {
+        dispatch({ type: 'RECONCILE_CALENDAR_ROLLOVER' });
+      }
+    };
+    checkRollover();
+    const intervalId =
+      typeof window !== 'undefined' && typeof window.setInterval === 'function'
+        ? window.setInterval(checkRollover, 60000)
+        : null;
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', checkRollover);
+    }
+    return () => {
+      if (intervalId !== null && typeof window.clearInterval === 'function') {
+        window.clearInterval(intervalId);
+      }
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('focus', checkRollover);
+      }
+    };
+  }, [activeUserId, state.dayOffset, state.currentDayKey, state.currentWeekKey]);
+
+  useEffect(() => {
     if (!state.toast) return undefined;
     const t = window.setTimeout(() => dispatch({ type: 'DISMISS_TOAST' }), 3600);
     return () => window.clearTimeout(t);
   }, [state.toast]);
 
+  const userBand = user?.band || 'foundation';
   const levelInfo = getLevelInfo(state.xp);
   const progressMetrics = computeProgressMetrics(state);
+  const weeklyData = getWeeklyProgressData(state.dailyActivityLog, state.currentDayKey);
+  const monthlyData = getMonthlyTrendData(
+    state.dailyActivityLog,
+    state.weeklyXpHistory,
+    state.currentDayKey
+  );
+  const subjectProgress = getBandSubjectProgress(state.completedLessons, userBand);
+  const accuracyStats = getAccuracyStats(state.completedLessons);
+  const studyMinutesStats = getTotalStudyMinutes(state.dailyActivityLog);
   const unreadNotificationsCount = (
     Array.isArray(state.notifications) ? state.notifications : []
   ).filter((n) => !n.read).length;
+
+  const getLeaderboardData = useCallback(
+    (tab = 'weekly') =>
+      buildBandLeaderboard({
+        band: userBand,
+        user,
+        xp: state.xp,
+        weeklyXp: weeklyData.weeklyXp,
+        streak: state.streak,
+        equipped: state.equipped,
+        tab,
+      }),
+    [userBand, user, state.xp, weeklyData.weeklyXp, state.streak, state.equipped]
+  );
 
   const completeLessonNode = useCallback(
     (payload) => dispatch({ type: 'COMPLETE_LESSON_NODE', payload }),
@@ -1108,17 +1269,7 @@ export function GameProvider({ children }) {
     []
   );
   const triggerLandingDemoBoost = useCallback(
-    () =>
-      dispatch({
-        type: 'RECORD_PRACTICE',
-        payload: {
-          mode: 'Landing Mini-Challenge',
-          title: 'Quick Spark',
-          scoreText: '1/1',
-          accuracy: 100,
-          correctCount: 5,
-        },
-      }),
+    () => dispatch({ type: 'LANDING_PREVIEW_BOOST' }),
     []
   );
   const resetDemo = useCallback(() => dispatch({ type: 'RESET_DEMO' }), []);
@@ -1134,6 +1285,18 @@ export function GameProvider({ children }) {
         xpInCurrentLevel: levelInfo.xpIntoLevel,
         xpRequiredPerLevel: levelInfo.xpSpan,
         progressMetrics,
+        weeklyXp: weeklyData.weeklyXp,
+        weeklyProgress: weeklyData.days,
+        weeklyActiveDays: weeklyData.activeDays,
+        weeklyHasData: weeklyData.hasData,
+        weeklyStudyMinutes: weeklyData.weeklyMins,
+        totalStudyMinutes: studyMinutesStats.totalMins,
+        hasTrackedStudyMinutes: studyMinutesStats.hasTrackedMinutes,
+        monthlyTrend: monthlyData.points,
+        monthlyTrendHasData: monthlyData.hasData,
+        subjectProgress,
+        accuracyStats,
+        getLeaderboardData,
         totalPracticeSessions: Math.max(
           state.totalPracticeSessions || 0,
           Array.isArray(state.practiceHistory) ? state.practiceHistory.length : 0

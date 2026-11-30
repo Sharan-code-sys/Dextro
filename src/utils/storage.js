@@ -4,6 +4,14 @@
  * Real authentication, password hashing, and economy validation will run on a backend server.
  */
 
+import {
+  backfillActivityFromSavedRecords,
+  getMondayWeekKeyFromDayKey,
+  isValidDayKey,
+  isValidWeekKey,
+  reconcileCalendarRollover,
+} from './analytics';
+
 export const STORAGE_VERSION = 3;
 export const GAME_STORAGE_KEY = 'dextro_state_v3'; // Legacy single-bucket key (migration source only)
 export const GAME_STORAGE_PREFIX = 'dextro_state_v3_';
@@ -34,16 +42,64 @@ function safeArray(value, fallback) {
   return Array.isArray(value) ? value : fallback;
 }
 
+function dedupePrimitiveArray(arr) {
+  return Array.from(new Set(arr));
+}
+
 export function sanitizePersistedState(rawData, defaultState) {
   if (!isPlainObject(rawData)) {
     return defaultState;
   }
 
+  const sanitizedDayKey =
+    typeof rawData.currentDayKey === 'string' && isValidDayKey(rawData.currentDayKey)
+      ? rawData.currentDayKey
+      : defaultState.currentDayKey;
+
+  const derivedWeekKey = getMondayWeekKeyFromDayKey(sanitizedDayKey) || defaultState.currentWeekKey;
+  const sanitizedWeekKey =
+    typeof rawData.currentWeekKey === 'string' && isValidWeekKey(rawData.currentWeekKey)
+      ? rawData.currentWeekKey
+      : derivedWeekKey;
+
+  const sanitizedCompletedLessons = isPlainObject(rawData.completedLessons)
+    ? rawData.completedLessons
+    : defaultState.completedLessons;
+
+  const sanitizedPracticeHistory = safeArray(
+    rawData.practiceHistory,
+    defaultState.practiceHistory
+  );
+
+  const sanitizedSessionXp = finiteNumber(rawData.sessionXp, defaultState.sessionXp, 0);
+
+  const fallbackDailyHighAccuracy = Object.values(sanitizedCompletedLessons).filter(
+    (rec) =>
+      isPlainObject(rec) &&
+      rec.completedAt === sanitizedDayKey &&
+      Number.isFinite(Number(rec.accuracy)) &&
+      Number(rec.accuracy) >= 90
+  ).length;
+
+  const sanitizedDailyHighAccuracy =
+    rawData.dailyHighAccuracyCount !== undefined
+      ? finiteNumber(rawData.dailyHighAccuracyCount, 0, 0)
+      : fallbackDailyHighAccuracy;
+
+  const telemetry = backfillActivityFromSavedRecords({
+    rawData,
+    completedLessons: sanitizedCompletedLessons,
+    practiceHistory: sanitizedPracticeHistory,
+    currentDayKey: sanitizedDayKey,
+    currentWeekKey: sanitizedWeekKey,
+    sessionXp: sanitizedSessionXp,
+  });
+
   return {
     ...defaultState,
     dayOffset: finiteNumber(rawData.dayOffset, defaultState.dayOffset, 0),
-    currentDayKey: safeString(rawData.currentDayKey, defaultState.currentDayKey) || defaultState.currentDayKey,
-    currentWeekKey: safeString(rawData.currentWeekKey, defaultState.currentWeekKey) || defaultState.currentWeekKey,
+    currentDayKey: sanitizedDayKey,
+    currentWeekKey: sanitizedWeekKey,
     lastActiveDayKey: safeString(rawData.lastActiveDayKey, defaultState.lastActiveDayKey),
     xp: finiteNumber(rawData.xp, defaultState.xp, 0),
     coins: finiteNumber(rawData.coins, defaultState.coins, 0),
@@ -55,38 +111,49 @@ export function sanitizePersistedState(rawData, defaultState) {
       0
     ),
     brokenStreak: finiteNumber(rawData.brokenStreak, defaultState.brokenStreak || 0, 0),
-    streakHistory: safeArray(rawData.streakHistory, defaultState.streakHistory),
-    streakFrozenHistory: safeArray(rawData.streakFrozenHistory, defaultState.streakFrozenHistory),
-    claimedStreakMilestones: safeArray(
-      rawData.claimedStreakMilestones,
-      defaultState.claimedStreakMilestones
-    ).filter((n) => Number.isFinite(Number(n))),
+    streakHistory: dedupePrimitiveArray(safeArray(rawData.streakHistory, defaultState.streakHistory)),
+    streakFrozenHistory: dedupePrimitiveArray(
+      safeArray(rawData.streakFrozenHistory, defaultState.streakFrozenHistory)
+    ),
+    claimedStreakMilestones: dedupePrimitiveArray(
+      safeArray(
+        rawData.claimedStreakMilestones,
+        defaultState.claimedStreakMilestones
+      ).filter((n) => Number.isFinite(Number(n)))
+    ),
     freeStreakFreezes: finiteNumber(rawData.freeStreakFreezes, defaultState.freeStreakFreezes, 0),
     streakProtectedToday: safeBool(rawData.streakProtectedToday, defaultState.streakProtectedToday),
     dailyGoalXp: finiteNumber(rawData.dailyGoalXp, defaultState.dailyGoalXp, 25),
-    sessionXp: finiteNumber(rawData.sessionXp, defaultState.sessionXp, 0),
+    sessionXp: sanitizedSessionXp,
     sessionLessons: finiteNumber(rawData.sessionLessons, defaultState.sessionLessons, 0),
     sessionPractice: finiteNumber(rawData.sessionPractice, defaultState.sessionPractice, 0),
-    completedLessons: isPlainObject(rawData.completedLessons)
-      ? rawData.completedLessons
-      : defaultState.completedLessons,
+    dailyHighAccuracyCount: sanitizedDailyHighAccuracy,
+    weeklyLessons: telemetry.weeklyLessons,
+    weeklyCompletedLessonIds: telemetry.weeklyCompletedLessonIds,
+    dailyActivityLog: telemetry.dailyActivityLog,
+    weeklyXpHistory: telemetry.weeklyXpHistory,
+    completedLessons: sanitizedCompletedLessons,
     pausedLessons: isPlainObject(rawData.pausedLessons)
       ? rawData.pausedLessons
       : defaultState.pausedLessons,
-    practiceHistory: safeArray(rawData.practiceHistory, defaultState.practiceHistory),
+    practiceHistory: sanitizedPracticeHistory,
     totalPracticeSessions: finiteNumber(
       rawData.totalPracticeSessions,
       Array.isArray(rawData.practiceHistory) ? rawData.practiceHistory.length : defaultState.totalPracticeSessions,
       0
     ),
-    claimedHighFiveMilestones: safeArray(
-      rawData.claimedHighFiveMilestones,
-      defaultState.claimedHighFiveMilestones
-    ).filter((n) => Number.isFinite(Number(n))),
-    completedPracticeModes: safeArray(
-      rawData.completedPracticeModes,
-      defaultState.completedPracticeModes
-    ).filter((id) => typeof id === 'string'),
+    claimedHighFiveMilestones: dedupePrimitiveArray(
+      safeArray(
+        rawData.claimedHighFiveMilestones,
+        defaultState.claimedHighFiveMilestones
+      ).filter((n) => Number.isFinite(Number(n)))
+    ),
+    completedPracticeModes: dedupePrimitiveArray(
+      safeArray(
+        rawData.completedPracticeModes,
+        defaultState.completedPracticeModes
+      ).filter((id) => typeof id === 'string')
+    ),
     practiceCooldownUntil:
       rawData.practiceCooldownUntil === null
         ? null
@@ -98,9 +165,21 @@ export function sanitizePersistedState(rawData, defaultState) {
     perfectScores: finiteNumber(rawData.perfectScores, defaultState.perfectScores, 0),
     scienceLessonsDone: finiteNumber(rawData.scienceLessonsDone, defaultState.scienceLessonsDone, 0),
     chaptersCompleted: finiteNumber(rawData.chaptersCompleted, defaultState.chaptersCompleted, 0),
-    claimedQuestIds: safeArray(rawData.claimedQuestIds, defaultState.claimedQuestIds),
-    unlockedAchievementIds: safeArray(rawData.unlockedAchievementIds, defaultState.unlockedAchievementIds),
-    ownedItemIds: safeArray(rawData.ownedItemIds, defaultState.ownedItemIds),
+    claimedQuestIds: dedupePrimitiveArray(
+      safeArray(rawData.claimedQuestIds, defaultState.claimedQuestIds).filter(
+        (id) => typeof id === 'string'
+      )
+    ),
+    unlockedAchievementIds: dedupePrimitiveArray(
+      safeArray(rawData.unlockedAchievementIds, defaultState.unlockedAchievementIds).filter(
+        (id) => typeof id === 'string'
+      )
+    ),
+    ownedItemIds: dedupePrimitiveArray(
+      safeArray(rawData.ownedItemIds, defaultState.ownedItemIds).filter(
+        (id) => typeof id === 'string'
+      )
+    ),
     equipped: isPlainObject(rawData.equipped)
       ? { ...defaultState.equipped, ...rawData.equipped }
       : defaultState.equipped,
@@ -131,7 +210,7 @@ export function sanitizePersistedState(rawData, defaultState) {
           ? Number(rawData.aiCreditsResetAt)
           : defaultState.aiCreditsResetAt,
     tutorMessages: safeArray(rawData.tutorMessages, defaultState.tutorMessages),
-    reportedAiIds: safeArray(rawData.reportedAiIds, defaultState.reportedAiIds),
+    reportedAiIds: dedupePrimitiveArray(safeArray(rawData.reportedAiIds, defaultState.reportedAiIds)),
     notifications: safeArray(rawData.notifications, defaultState.notifications).filter(
       (n) =>
         isPlainObject(n) &&
@@ -141,7 +220,9 @@ export function sanitizePersistedState(rawData, defaultState) {
     challengeInvites: safeArray(rawData.challengeInvites, defaultState.challengeInvites).filter(
       (c) => isPlainObject(c) && c.id
     ),
-    cheeredFriendIds: safeArray(rawData.cheeredFriendIds, defaultState.cheeredFriendIds),
+    cheeredFriendIds: dedupePrimitiveArray(
+      safeArray(rawData.cheeredFriendIds, defaultState.cheeredFriendIds)
+    ),
     settings: isPlainObject(rawData.settings)
       ? rawData.settings.defaultsV2Applied
         ? { ...defaultState.settings, ...rawData.settings, defaultsV2Applied: true }
@@ -350,8 +431,12 @@ export function loadUserPersistedState(userId, defaultState) {
       window.localStorage.removeItem(key);
       return { state: defaultState, migration };
     }
+    const sanitized = sanitizePersistedState(parsed.data, defaultState);
+    const rolled = reconcileCalendarRollover(sanitized, sanitized.dayOffset, {
+      isSimulated: false,
+    });
     return {
-      state: sanitizePersistedState(parsed.data, defaultState),
+      state: rolled,
       migration,
     };
   } catch {
