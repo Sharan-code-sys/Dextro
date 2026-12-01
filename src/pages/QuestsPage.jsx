@@ -3,6 +3,7 @@ import { CalendarClock, CheckCircle2, Flame, Shield, Sparkles, Target } from 'lu
 import { useAuth } from '../context/useAuth';
 import { useGame } from '../context/useGame';
 import { QUEST_DEFINITIONS } from '../data/quests';
+import { playSoundEffect } from '../utils/soundEffects';
 import GameButton from '../components/common/GameButton';
 import StreakTrackerCard from '../components/common/StreakTrackerCard';
 import { FoundationSectionBuddy } from '../components/foundation/FoundationAnimalSquad';
@@ -19,6 +20,7 @@ function QuestsPage() {
     currentWeekKey,
     dayOffset,
     simulateNextDay,
+    settings,
   } = useGame();
 
   const dailyQuests = QUEST_DEFINITIONS.filter((q) => q.period === 'daily');
@@ -31,6 +33,16 @@ function QuestsPage() {
     (q) => claimedQuestIds.includes(q.id) || (progressMetrics[q.metricKey] || 0) >= q.target
   ).length;
   const missionPct = Math.round((completedMissionCount / Math.max(1, QUEST_DEFINITIONS.length)) * 100);
+
+  const handleClaimQuest = (quest) => {
+    if (!quest || claimedQuestIds.includes(quest.id)) return;
+    const cur = progressMetrics[quest.metricKey] || 0;
+    if (cur < quest.target) return;
+    playSoundEffect('coin', Boolean(settings?.soundEnabled), {
+      eventKey: `quest-claim-${quest.id}-${currentDayKey}-${currentWeekKey}`,
+    });
+    claimQuest(quest);
+  };
 
   const getDestinationPath = (metricKey) => {
     if (metricKey === 'sessionPractice') return '/practice';
@@ -77,7 +89,7 @@ function QuestsPage() {
 
           <div className="mt-3 h-3 w-full max-w-md overflow-hidden rounded-full bg-indigo-100/80 p-0.5 shadow-inner">
             <div
-              style={{ width: `${Math.max(4, pct)}%` }}
+              style={{ width: `${pct === 0 ? 0 : Math.max(4, pct)}%` }}
               className={`h-full rounded-full transition-all ${
                 isClaimed
                   ? 'bg-gradient-to-r from-teal-500 to-emerald-500'
@@ -105,7 +117,11 @@ function QuestsPage() {
               Claimed
             </span>
           ) : isComplete ? (
-            <GameButton variant="primary" size="md" onClick={() => claimQuest(quest)}>
+            <GameButton
+              variant="primary"
+              size="md"
+              onClick={() => handleClaimQuest(quest)}
+            >
               <Sparkles className="h-4 w-4" />
               CLAIM REWARD
             </GameButton>
@@ -152,7 +168,7 @@ function QuestsPage() {
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/80 p-0.5 shadow-inner">
                 <div
-                  style={{ width: `${Math.max(5, missionPct)}%` }}
+                  style={{ width: `${missionPct === 0 ? 0 : Math.max(5, missionPct)}%` }}
                   className="h-full rounded-full bg-gradient-to-r from-indigo-600 via-teal-500 to-amber-400"
                 />
               </div>

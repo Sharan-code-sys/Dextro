@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Flag, Lock, Send, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
@@ -44,7 +44,15 @@ function AskDexDrawer({ onClose }) {
   } = useGame();
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [aiError, setAiError] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const pendingTimeoutRef = useRef(null);
+  const isRequestInFlightRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const latestGuardRef = useRef({
+    aiEnabled: Boolean(parentControls.aiEnabled),
+    credits: AI_DAILY_CREDITS,
+  });
 
   useEffect(() => {
     if (!aiCreditsResetAt) return undefined;
@@ -67,6 +75,25 @@ function AskDexDrawer({ onClose }) {
       ? formatDrawerCountdown(aiCreditsResetAt - nowMs)
       : null;
 
+  useEffect(() => {
+    latestGuardRef.current = {
+      aiEnabled: Boolean(parentControls.aiEnabled),
+      credits: effectiveCredits,
+    };
+  }, [parentControls.aiEnabled, effectiveCredits]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (pendingTimeoutRef.current !== null) {
+        window.clearTimeout(pendingTimeoutRef.current);
+        pendingTimeoutRef.current = null;
+      }
+      isRequestInFlightRef.current = false;
+    };
+  }, []);
+
   const band = user?.band || 'foundation';
   const bandMeta = GRADE_BANDS[band] || GRADE_BANDS.foundation;
 
@@ -79,13 +106,64 @@ function AskDexDrawer({ onClose }) {
   }, [onClose]);
 
   const handleSend = (text) => {
-    const trimmed = text.trim();
-    if (!trimmed || !parentControls.aiEnabled || effectiveCredits <= 0) return;
-    setInput('');
+    const trimmed = String(text || '').trim();
+    if (
+      !trimmed ||
+      !parentControls.aiEnabled ||
+      effectiveCredits <= 0 ||
+      isRequestInFlightRef.current ||
+      isTyping
+    ) {
+      return;
+    }
+
+    if (pendingTimeoutRef.current !== null) {
+      window.clearTimeout(pendingTimeoutRef.current);
+      pendingTimeoutRef.current = null;
+    }
+
+    isRequestInFlightRef.current = true;
+    setAiError('');
     setIsTyping(true);
-    window.setTimeout(() => {
-      askDex(trimmed, band);
-      setIsTyping(false);
+
+    pendingTimeoutRef.current = window.setTimeout(() => {
+      pendingTimeoutRef.current = null;
+      if (!isMountedRef.current) {
+        isRequestInFlightRef.current = false;
+        return;
+      }
+
+      try {
+        const latest = latestGuardRef.current;
+        if (!latest.aiEnabled || latest.credits <= 0) {
+          return;
+        }
+        const result = askDex(trimmed, band);
+        if (result && result.ok === false) {
+          if (isMountedRef.current) {
+            setAiError(
+              result.error ||
+                'Could not process that question. No AI credit was deducted.'
+            );
+          }
+          return;
+        }
+        if (isMountedRef.current) {
+          setInput('');
+        }
+      } catch (err) {
+        if (isMountedRef.current) {
+          setAiError(
+            err?.message ||
+              'Something went wrong asking Dex. No AI credit was deducted—please try again.'
+          );
+        }
+      } finally {
+        isRequestInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setIsTyping(false);
+        }
+      }
     }, 350);
   };
 
@@ -201,12 +279,20 @@ function AskDexDrawer({ onClose }) {
               <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                 Quick Prompts ({effectiveCredits}/{AI_DAILY_CREDITS} credits left · 1 credit/Q)
               </p>
+              {aiError && (
+                <div
+                  role="alert"
+                  className="mb-2 rounded-2xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800"
+                >
+                  {aiError}
+                </div>
+              )}
               <div className="mb-3 flex flex-wrap gap-1.5">
                 {chips.map((chip) => (
                   <button
                     key={chip}
                     type="button"
-                    disabled={effectiveCredits <= 0}
+                    disabled={isTyping || effectiveCredits <= 0}
                     onClick={() => handleSend(chip)}
                     className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1.5 text-left text-xs font-semibold text-teal-900 transition hover:bg-teal-100 disabled:opacity-50"
                   >
@@ -237,7 +323,8 @@ function AskDexDrawer({ onClose }) {
                 />
                 <button
                   type="submit"
-                  disabled={effectiveCredits <= 0}
+                  disabled={isTyping || effectiveCredits <= 0}
+                  aria-busy={isTyping}
                   aria-label="Send question to Dex"
                   className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md hover:scale-105 disabled:opacity-50"
                 >

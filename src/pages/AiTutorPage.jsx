@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   BookOpen,
@@ -91,7 +91,15 @@ function AiTutorPage() {
 
   const [topicInput, setTopicInput] = useState('');
   const [isThinking, setIsThinking] = useState(false);
+  const [aiError, setAiError] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const pendingTimeoutRef = useRef(null);
+  const isRequestInFlightRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const latestGuardRef = useRef({
+    aiEnabled: Boolean(parentControls.aiEnabled),
+    credits: AI_DAILY_CREDITS,
+  });
 
   useEffect(() => {
     if (!aiCreditsResetAt) return undefined;
@@ -114,18 +122,88 @@ function AiTutorPage() {
       ? formatResetCountdown(aiCreditsResetAt - nowMs)
       : null;
 
+  useEffect(() => {
+    latestGuardRef.current = {
+      aiEnabled: Boolean(parentControls.aiEnabled),
+      credits: effectiveCredits,
+    };
+  }, [parentControls.aiEnabled, effectiveCredits]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (pendingTimeoutRef.current !== null) {
+        window.clearTimeout(pendingTimeoutRef.current);
+        pendingTimeoutRef.current = null;
+      }
+      isRequestInFlightRef.current = false;
+    };
+  }, []);
+
   const band = user?.band || 'foundation';
   const bandMeta = GRADE_BANDS[band] || GRADE_BANDS.foundation;
   const starters = BAND_STARTERS[band] || BAND_STARTERS.foundation;
 
   const sendToDex = (promptText) => {
-    const clean = promptText.trim();
-    if (!clean || !parentControls.aiEnabled || effectiveCredits <= 0) return;
-    setTopicInput('');
+    const clean = String(promptText || '').trim();
+    if (
+      !clean ||
+      !parentControls.aiEnabled ||
+      effectiveCredits <= 0 ||
+      isRequestInFlightRef.current ||
+      isThinking
+    ) {
+      return;
+    }
+
+    if (pendingTimeoutRef.current !== null) {
+      window.clearTimeout(pendingTimeoutRef.current);
+      pendingTimeoutRef.current = null;
+    }
+
+    isRequestInFlightRef.current = true;
+    setAiError('');
     setIsThinking(true);
-    window.setTimeout(() => {
-      askDex(clean, band);
-      setIsThinking(false);
+
+    pendingTimeoutRef.current = window.setTimeout(() => {
+      pendingTimeoutRef.current = null;
+      if (!isMountedRef.current) {
+        isRequestInFlightRef.current = false;
+        return;
+      }
+
+      try {
+        const latest = latestGuardRef.current;
+        if (!latest.aiEnabled || latest.credits <= 0) {
+          return;
+        }
+        const result = askDex(clean, band);
+        if (result && result.ok === false) {
+          if (isMountedRef.current) {
+            setAiError(
+              result.error ||
+                'Could not process that question. No AI credit was deducted.'
+            );
+          }
+          return;
+        }
+        if (isMountedRef.current) {
+          setTopicInput('');
+        }
+      } catch (err) {
+        if (isMountedRef.current) {
+          setAiError(
+            err?.message ||
+              'Something went wrong asking Dex. No AI credit was deducted—please try again.'
+          );
+        }
+      } finally {
+        isRequestInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setIsThinking(false);
+        }
+      }
     }, 320);
   };
 
@@ -272,6 +350,15 @@ function AiTutorPage() {
 
             {/* Study Action Buttons + Input */}
             <div className="mt-4 border-t border-slate-100 pt-4">
+              {aiError && (
+                <div
+                  role="alert"
+                  className="mb-3 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800"
+                >
+                  {aiError}
+                </div>
+              )}
+
               <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {STUDY_MODES.map((m) => {
                   const Icon = m.icon;
@@ -279,7 +366,7 @@ function AiTutorPage() {
                     <button
                       key={m.id}
                       type="button"
-                      disabled={effectiveCredits <= 0}
+                      disabled={isThinking || effectiveCredits <= 0}
                       onClick={() =>
                         sendToDex(
                           `${m.template}${topicInput.trim() || starters[0]}`
@@ -318,7 +405,8 @@ function AiTutorPage() {
                   type="submit"
                   variant="primary"
                   size="md"
-                  disabled={effectiveCredits <= 0}
+                  disabled={isThinking || effectiveCredits <= 0}
+                  aria-busy={isThinking}
                 >
                   <Send className="h-4 w-4" />
                   ASK
@@ -340,7 +428,7 @@ function AiTutorPage() {
                 <button
                   key={q}
                   type="button"
-                  disabled={effectiveCredits <= 0}
+                  disabled={isThinking || effectiveCredits <= 0}
                   onClick={() => sendToDex(q)}
                   className="w-full rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3.5 text-left text-xs font-bold text-indigo-950 transition hover:border-indigo-400 hover:bg-indigo-100 disabled:opacity-50"
                 >

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -20,7 +20,8 @@ import { useGame } from '../context/useGame';
 import { STAR_THRESHOLDS } from '../data/levels';
 import { getLessonById } from '../data/lessons';
 import { pickQuote } from '../data/quotes';
-import { calculateLessonReward } from '../utils/scoring';
+import { computeLessonOutcome } from '../utils/scoring';
+import { applyDailyCoinCap } from '../utils/xp';
 import { playSoundEffect } from '../utils/soundEffects';
 import ConfettiBurst from '../components/common/ConfettiBurst';
 import DexMascot from '../components/common/DexMascot';
@@ -85,11 +86,10 @@ function QuestionInteractiveBody({
             >
               <span className="flex items-center gap-3">
                 <span
-                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-heading text-xs font-extrabold shadow-xs ${
-                    isSelected || (status === 'correct' && isCorrectOpt)
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-indigo-950 text-yellow-300 border border-indigo-400/40'
-                  }`}
+                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-heading text-xs font-extrabold shadow-xs ${isSelected || (status === 'correct' && isCorrectOpt)
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-indigo-950 text-yellow-300 border border-indigo-400/40'
+                    }`}
                 >
                   {String.fromCharCode(65 + idx)}
                 </span>
@@ -158,11 +158,10 @@ function QuestionInteractiveBody({
         {orderList.map((item, idx) => (
           <div
             key={item}
-            className={`flex items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3 ${
-              status === 'correct'
-                ? 'border-teal-300 bg-white text-indigo-950'
-                : 'border-indigo-300/40 bg-[#252866]/85 text-white'
-            }`}
+            className={`flex items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3 ${status === 'correct'
+              ? 'border-teal-300 bg-white text-indigo-950'
+              : 'border-indigo-300/40 bg-[#252866]/85 text-white'
+              }`}
           >
             <div className="flex items-center gap-3">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-yellow-300 font-heading text-xs font-extrabold text-amber-950">
@@ -223,13 +222,12 @@ function QuestionInteractiveBody({
                   type="button"
                   disabled={status === 'correct'}
                   onClick={() => setActiveLeftMatch(p.left)}
-                  className={`flex min-h-[52px] w-full flex-col items-start justify-center rounded-2xl border-2 px-4 py-2 text-left text-sm font-bold transition ${
-                    isSelected
-                      ? 'border-yellow-300 bg-white text-indigo-950'
-                      : linkedRight
-                        ? 'border-teal-300 bg-teal-900/50 text-white'
-                        : 'border-indigo-300/35 bg-[#252866]/85 text-white hover:border-yellow-300'
-                  }`}
+                  className={`flex min-h-[52px] w-full flex-col items-start justify-center rounded-2xl border-2 px-4 py-2 text-left text-sm font-bold transition ${isSelected
+                    ? 'border-yellow-300 bg-white text-indigo-950'
+                    : linkedRight
+                      ? 'border-teal-300 bg-teal-900/50 text-white'
+                      : 'border-indigo-300/35 bg-[#252866]/85 text-white hover:border-yellow-300'
+                    }`}
                 >
                   <span>{p.left}</span>
                   {linkedRight && (
@@ -251,13 +249,12 @@ function QuestionInteractiveBody({
                   type="button"
                   disabled={status === 'correct' || !activeLeftMatch}
                   onClick={() => onPairMatch(rText)}
-                  className={`flex min-h-[52px] w-full items-center justify-between rounded-2xl border-2 px-4 py-2 text-left text-sm font-bold transition ${
-                    isPicked
-                      ? 'border-teal-300 bg-white text-indigo-950'
-                      : activeLeftMatch
-                        ? 'border-yellow-300/70 bg-indigo-800/80 text-white hover:bg-indigo-700'
-                        : 'border-indigo-300/25 bg-indigo-950/60 text-indigo-200'
-                  }`}
+                  className={`flex min-h-[52px] w-full items-center justify-between rounded-2xl border-2 px-4 py-2 text-left text-sm font-bold transition ${isPicked
+                    ? 'border-teal-300 bg-white text-indigo-950'
+                    : activeLeftMatch
+                      ? 'border-yellow-300/70 bg-indigo-800/80 text-white hover:bg-indigo-700'
+                      : 'border-indigo-300/25 bg-indigo-950/60 text-indigo-200'
+                    }`}
                 >
                   <span>{rText}</span>
                 </button>
@@ -278,8 +275,7 @@ function QuestionInteractiveBody({
   return null;
 }
 
-function LessonPage() {
-  const { lessonId } = useParams();
+function LessonSession({ lesson }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const {
@@ -290,10 +286,11 @@ function LessonPage() {
     equipped,
     settings,
     level,
+    streak = 0,
+    coinsEarnedToday = 0,
     dayOffset,
   } = useGame();
 
-  const lesson = getLessonById(lessonId);
   const paused = pausedLessons[lesson.id];
   const initialIndex =
     paused && paused.questionIndex < lesson.questions.length ? paused.questionIndex : 0;
@@ -312,6 +309,13 @@ function LessonPage() {
   const [firstTryCombo, setFirstTryCombo] = useState(0);
   const [hadMistakeOnCurrent, setHadMistakeOnCurrent] = useState(false);
   const [completionSummary, setCompletionSummary] = useState(null);
+  const submittingRef = useRef(false);
+  const startedAtRef = useRef(null);
+
+  useEffect(() => {
+    submittingRef.current = false;
+    startedAtRef.current = Date.now();
+  }, [lesson.id]);
 
   const band = user?.band || 'foundation';
   const currentQuestion = lesson.questions[questionIndex];
@@ -330,7 +334,6 @@ function LessonPage() {
   };
 
   const handleCorrectAnswer = () => {
-    playSoundEffect('correct', settings.soundEnabled);
     setStatus('correct');
     if (!hadMistakeOnCurrent) {
       setCorrectOnFirstTry((prev) => prev + 1);
@@ -339,7 +342,6 @@ function LessonPage() {
   };
 
   const handleWrongAnswer = () => {
-    playSoundEffect('wrong', settings.soundEnabled);
     setStatus('wrong');
     setHadMistakeOnCurrent(true);
     setFirstTryCombo(0);
@@ -417,6 +419,8 @@ function LessonPage() {
   };
 
   const handleNext = () => {
+    if (submittingRef.current || completionSummary) return;
+
     if (questionIndex + 1 < lesson.questions.length) {
       const nextQ = lesson.questions[questionIndex + 1];
       setQuestionIndex((prev) => prev + 1);
@@ -424,19 +428,23 @@ function LessonPage() {
       return;
     }
 
+    submittingRef.current = true;
     const accuracy = Math.round(
       (correctOnFirstTry / lesson.questions.length) * 100
     );
     const prevRecord = completedLessons[lesson.id];
-    const calc = calculateLessonReward({
+    const outcome = computeLessonOutcome({
       nodeType: lesson.type,
       accuracy,
       previousRecord: prevRecord,
-      isWorldFinalUnlock: lesson.step === 9 && !prevRecord,
+      correctCount: correctOnFirstTry,
+      streak,
+      isWorldFinal: lesson.step === 9,
     });
-    const earnedQuestionXp =
-      correctOnFirstTry * 2 +
-      (lesson.questions.length - correctOnFirstTry) * 1;
+    const coinCalc = applyDailyCoinCap(outcome.totalCoins, coinsEarnedToday);
+    const elapsedMins = startedAtRef.current
+      ? Math.max(1, Math.round((Date.now() - startedAtRef.current) / 60000))
+      : undefined;
 
     completeLessonNode({
       lessonId: lesson.id,
@@ -445,19 +453,29 @@ function LessonPage() {
       correctCount: correctOnFirstTry,
       accuracy,
       isWorldFinal: lesson.step === 9,
+      durationMins: elapsedMins,
+    });
+
+    playSoundEffect('levelup', Boolean(settings?.soundEnabled), {
+      eventKey: `lesson-complete-${lesson.id}`,
+      dedupeWindowMs: 500,
     });
 
     setCompletionSummary({
       accuracy,
-      stars: calc.newStars,
-      xpAwarded: calc.xp + earnedQuestionXp,
-      coinsAwarded: calc.coins,
-      isReplay: !calc.isFirstAttempt,
-      improved: calc.improved,
+      stars: outcome.newStars,
+      xpAwarded: outcome.totalXp,
+      coinsAwarded: coinCalc.granted,
+      coinsCapped: coinCalc.capped,
+      boostBonusPct: outcome.boostBonusPct,
+      isReplay: !outcome.isFirstAttempt,
+      improved: outcome.improved,
     });
   };
 
   const handleReplay = () => {
+    submittingRef.current = false;
+    startedAtRef.current = Date.now();
     setQuestionIndex(0);
     setCorrectOnFirstTry(0);
     setCompletionSummary(null);
@@ -556,13 +574,12 @@ function LessonPage() {
               {lesson.questions.map((qItem, qIdx) => (
                 <span
                   key={qItem.id || qIdx}
-                  className={`h-1.5 flex-1 rounded-full transition-all ${
-                    qIdx < questionIndex || (qIdx === questionIndex && status === 'correct')
-                      ? 'bg-teal-400'
-                      : qIdx === questionIndex
-                        ? 'bg-yellow-300'
-                        : 'bg-white/20'
-                  }`}
+                  className={`h-1.5 flex-1 rounded-full transition-all ${qIdx < questionIndex || (qIdx === questionIndex && status === 'correct')
+                    ? 'bg-teal-400'
+                    : qIdx === questionIndex
+                      ? 'bg-yellow-300'
+                      : 'bg-white/20'
+                    }`}
                 />
               ))}
             </div>
@@ -718,11 +735,10 @@ function LessonPage() {
                   transition={{ delay: s * 0.12, type: 'spring' }}
                 >
                   <Star
-                    className={`h-10 w-10 ${
-                      s <= completionSummary.stars
-                        ? 'fill-yellow-400 text-amber-500 drop-shadow'
-                        : 'text-slate-300'
-                    }`}
+                    className={`h-10 w-10 ${s <= completionSummary.stars
+                      ? 'fill-yellow-400 text-amber-500 drop-shadow'
+                      : 'text-slate-300'
+                      }`}
                   />
                 </motion.span>
               ))}
@@ -748,9 +764,13 @@ function LessonPage() {
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <span className="dx-tabular rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-2 font-heading text-sm font-extrabold text-indigo-800">
                 +{completionSummary.xpAwarded} XP Awarded
+                {completionSummary.boostBonusPct > 0
+                  ? ` (+${completionSummary.boostBonusPct}% Streak Boost!)`
+                  : ''}
               </span>
               <span className="dx-tabular rounded-2xl border border-amber-300 bg-yellow-100 px-4 py-2 font-heading text-sm font-extrabold text-amber-950">
-                +{completionSummary.coinsAwarded} DEX Coins (subject to 50/day cap)
+                +{completionSummary.coinsAwarded} DEX Coins
+                {completionSummary.coinsCapped ? ' (daily 50-coin cap reached)' : ' (subject to 50/day cap)'}
               </span>
             </div>
 
@@ -773,6 +793,14 @@ function LessonPage() {
       </div>
     </div>
   );
+}
+
+function LessonPage() {
+  const { lessonId } = useParams();
+  const { user } = useAuth();
+  const lesson = getLessonById(lessonId);
+
+  return <LessonSession key={`${user?.id || 'guest'}:${lesson.id}`} lesson={lesson} />;
 }
 
 export default LessonPage;

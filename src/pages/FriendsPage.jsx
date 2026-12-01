@@ -9,7 +9,7 @@ import { FoundationSectionBuddy } from '../components/foundation/FoundationAnima
 function FriendsPage() {
   const { user } = useAuth();
   const {
-    xp,
+    weeklyXp = 0,
     streak,
     cheeredFriendIds,
     challengeInvites,
@@ -17,8 +17,11 @@ function FriendsPage() {
     cheerFriend,
     settings,
     parentControls,
+    getLeaderboardData,
   } = useGame();
   const [copied, setCopied] = useState(false);
+
+  const friendBoard = getLeaderboardData('friends');
 
   if (!settings.friendsEnabled || !parentControls.friendsEnabled) {
     return (
@@ -257,8 +260,11 @@ function FriendsPage() {
               Your Friend Standing
             </h2>
             <p className="dx-tabular mt-1 text-xs text-slate-600">
-              {user.username}: <strong>{xp + 180} Weekly XP</strong> ·{' '}
+              {user.username}: <strong>{weeklyXp} Weekly XP</strong> ·{' '}
               <strong>{streak}d Streak</strong>
+            </p>
+            <p className="dx-tabular mt-1 text-[11px] font-semibold text-indigo-700">
+              Friends Rank #{friendBoard.selfRank} of {friendBoard.standings.length}
             </p>
           </section>
         </aside>

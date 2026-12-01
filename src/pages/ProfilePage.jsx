@@ -86,7 +86,11 @@ function ProfilePage() {
     ownedItemIds,
     equipped,
     equipStoreItem,
-    activeProfile,
+    weeklyProgress = [],
+    totalStudyMinutes = 0,
+    monthlyTrend = [],
+    subjectProgress = { subjects: [], hasData: false },
+    accuracyStats = { avgAccuracy: null, bestAccuracy: null, hasData: false },
   } = useGame();
 
   const consistency14Days = [-13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0].map(
@@ -120,40 +124,19 @@ function ProfilePage() {
     ACHIEVEMENTS_CATALOG.find((a) => a.id === selectedBadgeId) || null;
 
   const completedEntries = Object.entries(completedLessons);
-  const avgAccuracy =
-    completedEntries.length > 0
-      ? Math.round(
-        completedEntries.reduce((s, [, v]) => s + (v.accuracy || 90), 0) /
-        completedEntries.length
-      )
-      : 92;
-  const bestAccuracy =
-    completedEntries.length > 0
-      ? Math.max(...completedEntries.map(([, v]) => v.accuracy || 90))
-      : 100;
-
-  const totalMinutes =
-    activeProfile.weeklyProgress.reduce((s, d) => s + d.mins, 0) +
-    completedEntries.length * 6;
+  const recentEntries = [...completedEntries]
+    .sort(([, a], [, b]) =>
+      String(b?.completedAt || '').localeCompare(String(a?.completedAt || ''))
+    )
+    .slice(0, 5);
+  const avgAccuracyDisplay = accuracyStats.hasData ? `${accuracyStats.avgAccuracy}%` : '—';
+  const bestAccuracyDisplay = accuracyStats.hasData ? `${accuracyStats.bestAccuracy}%` : '—';
 
   const unlockedFramesAndSkins = STORE_ITEMS.filter(
     (item) =>
       ownedItemIds.includes(item.id) &&
       (item.equipType === 'frame' || item.equipType === 'skin')
   );
-
-  const subjectBars = activeProfile.subjects.map((s) => ({
-    name: s.name,
-    pct: s.progress,
-    gradient: s.gradient,
-  }));
-
-  const monthlyTrend = [
-    { label: 'Wk 1', xp: 240 },
-    { label: 'Wk 2', xp: 390 },
-    { label: 'Wk 3', xp: 520 },
-    { label: 'This Wk', xp: xp + 260 },
-  ];
 
   return (
     <div className="space-y-6">
@@ -215,9 +198,9 @@ function ProfilePage() {
         {[
           { label: 'Learning Streak', value: `${streak} Days`, icon: Flame, tone: 'text-orange-600 bg-orange-50' },
           { label: 'Nodes Cleared', value: progressMetrics.completedLessonsTotal, icon: CheckCircle2, tone: 'text-teal-700 bg-teal-50' },
-          { label: 'Total Study Time', value: `${totalMinutes} mins`, icon: Clock, tone: 'text-indigo-700 bg-indigo-50' },
-          { label: 'Avg Accuracy', value: `${avgAccuracy}%`, icon: Target, tone: 'text-purple-700 bg-purple-50' },
-          { label: 'Personal Best', value: `${bestAccuracy}%`, icon: Star, tone: 'text-amber-700 bg-yellow-50' },
+          { label: 'Total Study Time', value: `${totalStudyMinutes} mins`, icon: Clock, tone: 'text-indigo-700 bg-indigo-50' },
+          { label: 'Avg Accuracy', value: avgAccuracyDisplay, icon: Target, tone: 'text-purple-700 bg-purple-50' },
+          { label: 'Personal Best', value: bestAccuracyDisplay, icon: Star, tone: 'text-amber-700 bg-yellow-50' },
         ].map((stat) => {
           const Icon = stat.icon;
           return (
@@ -295,7 +278,7 @@ function ProfilePage() {
               Profile Stats
             </span>
           </div>
-          <WeeklyXpBarChart data={activeProfile.weeklyProgress} />
+          <WeeklyXpBarChart data={weeklyProgress} />
         </section>
 
         <section className="dx-surface-card rounded-3xl border border-indigo-100 bg-white p-6 shadow-lg lg:col-span-3">
@@ -350,7 +333,10 @@ function ProfilePage() {
           <h2 className="mb-4 font-heading text-lg font-extrabold text-indigo-950">
             Subject Skill Progression
           </h2>
-          <SubjectSkillBars subjects={subjectBars} />
+          <SubjectSkillBars
+            subjects={subjectProgress.subjects}
+            hasData={subjectProgress.hasData}
+          />
         </section>
 
         <section className="dx-surface-card rounded-3xl border border-indigo-100 bg-white p-6 shadow-lg lg:col-span-4">
@@ -661,8 +647,8 @@ function ProfilePage() {
             Recent Learning Activity
           </h2>
           <div className="space-y-2.5">
-            {completedEntries.length > 0 ? (
-              completedEntries.slice(0, 5).map(([nodeId, meta]) => {
+            {recentEntries.length > 0 ? (
+              recentEntries.map(([nodeId, meta]) => {
                 const node = ALL_JOURNEY_NODES.find((n) => n.id === nodeId);
                 return (
                   <div

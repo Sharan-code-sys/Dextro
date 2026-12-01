@@ -37,6 +37,10 @@ const DEFAULT_AUTH = {
   isDemoUser: false,
 };
 
+function normalizeDemoPassword(value) {
+  return String(value ?? '').trim();
+}
+
 function toSessionUser(rawUser) {
   if (!isPlainObject(rawUser) || typeof rawUser.id !== 'string' || !rawUser.id.trim()) {
     return null;
@@ -164,7 +168,7 @@ export function AuthProvider({ children }) {
   const loginDemo = useCallback(
     (identifier, password) => {
       const cleanId = String(identifier || '').trim().toLowerCase();
-      const cleanPassword = String(password || '');
+      const cleanPassword = normalizeDemoPassword(password);
 
       if (!cleanId) {
         return {
@@ -193,7 +197,13 @@ export function AuthProvider({ children }) {
         };
       }
 
-      if (String(match.demoPassword || '') !== cleanPassword) {
+      const storedPassword = String(match.demoPassword ?? '');
+      const trimmedStoredPassword = normalizeDemoPassword(storedPassword);
+      const passwordMatches =
+        Boolean(cleanPassword) &&
+        (storedPassword === cleanPassword || trimmedStoredPassword === cleanPassword);
+
+      if (!passwordMatches) {
         return {
           ok: false,
           error:
@@ -236,7 +246,7 @@ export function AuthProvider({ children }) {
     ({ username, email, password, classNum = 5, parentEmail = '', parentConsent = true }) => {
       const cleanName = String(username || '').trim();
       const cleanEmail = String(email || '').trim().toLowerCase();
-      const cleanPassword = String(password || '').trim();
+      const cleanPassword = normalizeDemoPassword(password);
 
       if (cleanName.length < 2) {
         return { ok: false, error: 'Pick a friendly learner nickname (at least 2 characters).' };

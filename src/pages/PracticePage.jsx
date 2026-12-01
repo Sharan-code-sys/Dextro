@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useGame } from '../context/useGame';
-import { REWARD_TABLE } from '../data/levels';
+import { REWARD_TABLE, getStreakBoostInfo } from '../data/levels';
 import { pickQuote } from '../data/quotes';
 import { playSoundEffect } from '../utils/soundEffects';
 import ConfettiBurst from '../components/common/ConfettiBurst';
@@ -150,6 +150,11 @@ function formatDurationParts(ms) {
   return { hours, minutes, seconds };
 }
 
+function getElapsedStageMinutes(startedAtMs) {
+  if (!startedAtMs) return undefined;
+  return Math.max(1, Math.round((Date.now() - startedAtMs) / 60000));
+}
+
 function PracticePage() {
   const { user } = useAuth();
   const {
@@ -159,6 +164,7 @@ function PracticePage() {
     practiceCooldownUntil = null,
     recordPracticeActivity,
     unlockExpiredPractice,
+    streak = 0,
     dayOffset = 0,
     equipped = {},
     settings = {},
@@ -172,6 +178,13 @@ function PracticePage() {
   const [activeMode, setActiveMode] = useState(initialMode);
   const [celebrateKey, setCelebrateKey] = useState(0);
   const [transitionInfo, setTransitionInfo] = useState(null);
+  const submittingModeRef = useRef(null);
+  const stageStartedAtRef = useRef(null);
+
+  useEffect(() => {
+    submittingModeRef.current = null;
+    stageStartedAtRef.current = Date.now();
+  }, [activeMode]);
 
   // 1. Quick Quiz
   const [quizStep, setQuizStep] = useState(0);
@@ -253,6 +266,7 @@ function PracticePage() {
   useEffect(() => {
     if (!transitionInfo?.toMode) return undefined;
     const timer = window.setTimeout(() => {
+      submittingModeRef.current = null;
       resetLocalRoundStates();
       setActiveMode(transitionInfo.toMode);
       setTransitionInfo(null);
@@ -260,11 +274,27 @@ function PracticePage() {
     return () => window.clearTimeout(timer);
   }, [transitionInfo]);
 
-  const completeModeAndAdvance = (modeId, payload) => {
-    playSoundEffect('coin', Boolean(settings?.soundEnabled));
+  const handleCompleteMode = (modeId, payload) => {
+    if (
+      isLocked24h ||
+      transitionInfo ||
+      completedPracticeModes.includes(modeId) ||
+      submittingModeRef.current === modeId
+    ) {
+      return;
+    }
+    submittingModeRef.current = modeId;
+
+    const elapsedMins = getElapsedStageMinutes(stageStartedAtRef.current);
+
+    playSoundEffect('coin', Boolean(settings?.soundEnabled), {
+      eventKey: `practice-stage-${modeId}`,
+      dedupeWindowMs: 1500,
+    });
     recordPracticeActivity({
       ...payload,
       modeId,
+      durationMins: elapsedMins,
     });
     setCelebrateKey((k) => k + 1);
 
@@ -287,13 +317,21 @@ function PracticePage() {
 
   const handleJumpNow = () => {
     if (!transitionInfo?.toMode) return;
+    submittingModeRef.current = null;
     resetLocalRoundStates();
     setActiveMode(transitionInfo.toMode);
     setTransitionInfo(null);
   };
 
   const handleQuizAnswer = (optIdx) => {
-    if (transitionInfo) return;
+    if (
+      isLocked24h ||
+      transitionInfo ||
+      completedPracticeModes.includes('quiz') ||
+      submittingModeRef.current === 'quiz'
+    ) {
+      return;
+    }
     const isRight = optIdx === QUICK_QUIZ[quizStep].ans;
     const nextScore = quizScore + (isRight ? 1 : 0);
     setQuizScore(nextScore);
@@ -301,7 +339,7 @@ function PracticePage() {
     if (quizStep + 1 < QUICK_QUIZ.length) {
       setQuizStep((p) => p + 1);
     } else {
-      completeModeAndAdvance('quiz', {
+      handleCompleteMode('quiz', {
         mode: 'Quick Quiz',
         title: 'Mixed Brain Warmup',
         scoreText: `${nextScore}/${QUICK_QUIZ.length}`,
@@ -313,7 +351,10 @@ function PracticePage() {
 
   const handleFlipMemory = (card) => {
     if (
+      isLocked24h ||
       transitionInfo ||
+      completedPracticeModes.includes('memory') ||
+      submittingModeRef.current === 'memory' ||
       matchedPairs.includes(card.pairId) ||
       flippedIds.includes(card.id) ||
       flippedIds.length >= 2
@@ -332,7 +373,7 @@ function PracticePage() {
         setMatchedPairs(nextMatched);
         setFlippedIds([]);
         if (nextMatched.length === 3) {
-          completeModeAndAdvance('memory', {
+          handleCompleteMode('memory', {
             mode: 'Memory Match',
             title: 'Concept Pairs Match',
             scoreText: '3/3 Pairs',
@@ -348,7 +389,14 @@ function PracticePage() {
 
   const handleCheckWord = (e) => {
     e.preventDefault();
-    if (transitionInfo) return;
+    if (
+      isLocked24h ||
+      transitionInfo ||
+      completedPracticeModes.includes('word') ||
+      submittingModeRef.current === 'word'
+    ) {
+      return;
+    }
     const target = WORD_PUZZLES[wordIdx];
     if (wordGuess.trim().toUpperCase() === target.answer) {
       setWordGuess('');
@@ -357,7 +405,7 @@ function PracticePage() {
         setWordIdx((p) => p + 1);
       } else {
         setWordFeedback(`All ${WORD_PUZZLES.length} words unscrambled!`);
-        completeModeAndAdvance('word', {
+        handleCompleteMode('word', {
           mode: 'Word Puzzle',
           title: 'Science Word Scramble (3/3)',
           scoreText: '3/3 Words',
@@ -371,7 +419,14 @@ function PracticePage() {
   };
 
   const handleLogicAnswer = (idx) => {
-    if (transitionInfo) return;
+    if (
+      isLocked24h ||
+      transitionInfo ||
+      completedPracticeModes.includes('logic') ||
+      submittingModeRef.current === 'logic'
+    ) {
+      return;
+    }
     const item = LOGIC_QUESTIONS[logicIdx];
     if (idx === item.ans) {
       if (logicIdx + 1 < LOGIC_QUESTIONS.length) {
@@ -379,7 +434,7 @@ function PracticePage() {
         setLogicIdx((p) => p + 1);
       } else {
         setLogicMsg(`All ${LOGIC_QUESTIONS.length} logic puzzles solved!`);
-        completeModeAndAdvance('logic', {
+        handleCompleteMode('logic', {
           mode: 'Logic Puzzle',
           title: 'Pattern Deduction (3/3)',
           scoreText: '3/3 Solved',
@@ -393,13 +448,21 @@ function PracticePage() {
   };
 
   const handleSprintPick = (idx) => {
-    if (!timerRunning || transitionInfo) return;
+    if (
+      !timerRunning ||
+      isLocked24h ||
+      transitionInfo ||
+      completedPracticeModes.includes('timed') ||
+      submittingModeRef.current === 'timed'
+    ) {
+      return;
+    }
     const item = SPRINT_ITEMS[sprintQuestionIdx % SPRINT_ITEMS.length];
     const nextCount = sprintCount + (idx === item.ans ? 1 : 0);
     setSprintCount(nextCount);
     if (sprintQuestionIdx + 1 >= SPRINT_ITEMS.length) {
       setTimerRunning(false);
-      completeModeAndAdvance('timed', {
+      handleCompleteMode('timed', {
         mode: 'Optional Sprint',
         title: '20s Mental Maths Blitz',
         scoreText: `${nextCount}/${SPRINT_ITEMS.length}`,
@@ -411,6 +474,7 @@ function PracticePage() {
     }
   };
 
+  const streakBoost = getStreakBoostInfo(streak);
   const activeMeta = MODES.find((m) => m.id === activeMode) || MODES[0];
   const isCurrentModeCompleted = completedPracticeModes.includes(activeMode);
   const nextPendingMode = MODES.find((m) => !completedPracticeModes.includes(m.id)) || MODES[0];
@@ -446,7 +510,8 @@ function PracticePage() {
                 Train Your Brain, Play &amp; Revise
               </h1>
               <p className="mt-1 text-xs text-indigo-200">
-                Earn +{REWARD_TABLE.COMPLETE_QUIZ.xp} XP &amp; +{REWARD_TABLE.COMPLETE_QUIZ.coins} DEX Coins per stage! Complete all 5 challenges in order (<strong>Quick Quiz → Memory Match → Word Puzzle → Logic Puzzle → Optional Sprint</strong>) before the 24-hour cooldown timer starts.
+                Earn +{REWARD_TABLE.COMPLETE_QUIZ.xp} base XP (+{REWARD_TABLE.CORRECT_ANSWER.xp} XP/correct
+                {streakBoost.bonusPct > 0 ? `, +${streakBoost.bonusPct}% Streak Boost` : ''}) &amp; +{REWARD_TABLE.COMPLETE_QUIZ.coins} DEX Coins per stage! Complete all 5 challenges in order (<strong>Quick Quiz → Memory Match → Word Puzzle → Logic Puzzle → Optional Sprint</strong>) once per 24-hour circuit.
               </p>
             </div>
             <span className="dx-tabular rounded-full border border-cyan-300/40 bg-indigo-950/80 px-4 py-2 font-heading text-xs font-extrabold text-cyan-200">
@@ -642,7 +707,7 @@ function PracticePage() {
                   {activeMeta.label} Cleared!
                 </h2>
                 <p className="mt-1 text-sm text-teal-100">
-                  You already completed {activeMeta.label} in this circuit ({completedPracticeModes.length}/5 finished). Continue to your next uncompleted challenge!
+                  You already completed {activeMeta.label} and claimed this circuit&apos;s rewards ({completedPracticeModes.length}/5 finished). Continue to your next uncompleted challenge!
                 </p>
                 <GameButton
                   variant="primary"
@@ -846,7 +911,7 @@ function PracticePage() {
                               variant="teal"
                               size="md"
                               onClick={() =>
-                                completeModeAndAdvance('timed', {
+                                handleCompleteMode('timed', {
                                   mode: 'Optional Sprint',
                                   title: '20s Mental Maths Blitz',
                                   scoreText: `${sprintCount}/${SPRINT_ITEMS.length}`,

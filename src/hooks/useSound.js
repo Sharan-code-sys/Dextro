@@ -5,8 +5,8 @@ import { playSoundEffect } from '../utils/soundEffects';
 export function useSound() {
   const { settings } = useGame();
   const play = useCallback(
-    (type) => {
-      playSoundEffect(type, Boolean(settings?.soundEnabled));
+    (type, options) => {
+      playSoundEffect(type, Boolean(settings?.soundEnabled), options);
     },
     [settings?.soundEnabled]
   );

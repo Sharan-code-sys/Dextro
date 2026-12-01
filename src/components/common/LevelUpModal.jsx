@@ -1,14 +1,33 @@
+import { useContext, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Award, Sparkles, X } from 'lucide-react';
+import { GameContext } from '../../context/useGame';
+import { playSoundEffect } from '../../utils/soundEffects';
 import ConfettiBurst from './ConfettiBurst';
 import DexMascot from './DexMascot';
 import GameButton from './GameButton';
 
-function LevelUpModal({ event, onClose }) {
+function LevelUpModal({ event, onClose, soundEnabled }) {
+  const gameCtx = useContext(GameContext);
+  const resolvedSoundEnabled = Boolean(soundEnabled ?? gameCtx?.settings?.soundEnabled);
+  const playedKeyRef = useRef(null);
   const levelNumber = event?.newLevel ?? 1;
   const levelTitle = event?.levelTitle || 'Unlocked';
   const stageName = event?.stageName || 'Adventure Stage';
   const bonusCoins = event?.bonusCoins ?? 0;
+  const eventKey = event ? `levelup-${levelNumber}-${levelTitle}` : null;
+
+  useEffect(() => {
+    if (!eventKey) {
+      playedKeyRef.current = null;
+      return;
+    }
+    if (playedKeyRef.current === eventKey) return;
+    playedKeyRef.current = eventKey;
+    playSoundEffect('levelup', resolvedSoundEnabled, {
+      eventKey,
+    });
+  }, [eventKey, resolvedSoundEnabled]);
 
   return (
     <AnimatePresence>

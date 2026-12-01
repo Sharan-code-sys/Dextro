@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowUpDown,
@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useGame } from '../context/useGame';
 import { STORE_ITEMS } from '../data/rewards';
+import { playSoundEffect } from '../utils/soundEffects';
 import CoinBadge from '../components/common/CoinBadge';
 import GameButton from '../components/common/GameButton';
 import { FoundationSectionBuddy } from '../components/foundation/FoundationAnimalSquad';
@@ -32,21 +33,31 @@ const CATEGORIES = [
   'Special Seasonal Rewards',
 ];
 
+const isConsumableItem = (item) =>
+  Boolean(
+    item &&
+      (item.consumable || item.effectType === 'streak_freeze' || item.equipType === 'freeze')
+  );
+
 function StorePage() {
   const { user } = useAuth();
   const {
     coins,
     level,
+    freeStreakFreezes = 0,
     parentControls,
     ownedItemIds,
     equipped,
     purchaseStoreItem,
     equipStoreItem,
+    settings,
   } = useGame();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'affordable' | 'owned' | 'locked'
   const [sortBy, setSortBy] = useState('featured'); // 'featured' | 'price-asc' | 'price-desc' | 'level-asc' | 'name-asc'
   const [confirmItem, setConfirmItem] = useState(null);
+  const [isSubmittingPurchase, setIsSubmittingPurchase] = useState(false);
+  const purchaseLockRef = useRef(false);
 
   const visibleItems = useMemo(() => {
     const base =
@@ -55,7 +66,8 @@ function StorePage() {
         : STORE_ITEMS.filter((item) => item.category === selectedCategory);
 
     const statusFiltered = base.filter((item) => {
-      const isOwned = ownedItemIds.includes(item.id);
+      const isConsumable = isConsumableItem(item);
+      const isOwned = !isConsumable && ownedItemIds.includes(item.id);
       const minLvl = item.minLevel || 1;
       const levelLocked = level < minLvl;
       const limitBlocked = item.price > parentControls.storeSpendingLimit;
@@ -88,13 +100,19 @@ function StorePage() {
     coins,
   ]);
 
-  const affordableCount = STORE_ITEMS.filter(
-    (item) =>
-      !ownedItemIds.includes(item.id) &&
+  const nonConsumableItems = STORE_ITEMS.filter((item) => !isConsumableItem(item));
+  const nonConsumableIds = new Set(nonConsumableItems.map((item) => item.id));
+  const ownedCollectibleCount = ownedItemIds.filter((id) => nonConsumableIds.has(id)).length;
+
+  const affordableCount = STORE_ITEMS.filter((item) => {
+    const isOwned = !isConsumableItem(item) && ownedItemIds.includes(item.id);
+    return (
+      !isOwned &&
       level >= (item.minLevel || 1) &&
       item.price <= parentControls.storeSpendingLimit &&
       coins >= item.price
-  ).length;
+    );
+  }).length;
 
   const hasActiveFilters =
     selectedCategory !== 'All' || statusFilter !== 'all' || sortBy !== 'featured';
@@ -105,11 +123,39 @@ function StorePage() {
     setSortBy('featured');
   };
 
+  const openPurchaseConfirm = (item) => {
+    if (!item) return;
+    purchaseLockRef.current = false;
+    setIsSubmittingPurchase(false);
+    setConfirmItem(item);
+  };
+
+  const closePurchaseConfirm = () => {
+    purchaseLockRef.current = false;
+    setIsSubmittingPurchase(false);
+    setConfirmItem(null);
+  };
+
   const handleConfirmPurchase = () => {
-    if (!confirmItem) return;
+    if (!confirmItem || purchaseLockRef.current) return;
+    purchaseLockRef.current = true;
+    setIsSubmittingPurchase(true);
+    const isConsumable = isConsumableItem(confirmItem);
+    const canSucceed =
+      (isConsumable || !ownedItemIds.includes(confirmItem.id)) &&
+      level >= (confirmItem.minLevel || 1) &&
+      confirmItem.price <= parentControls.storeSpendingLimit &&
+      coins >= confirmItem.price;
+    if (canSucceed) {
+      playSoundEffect('coin', Boolean(settings?.soundEnabled), {
+        eventKey: `store-buy-${confirmItem.id}-${coins}`,
+      });
+    }
     purchaseStoreItem(confirmItem);
     setConfirmItem(null);
   };
+
+  const isConfirmConsumable = isConsumableItem(confirmItem);
 
   return (
     <div className="space-y-6">
@@ -122,7 +168,11 @@ function StorePage() {
                 Virtual Rewards Vault (Level {level})
               </span>
               <span className="dx-tabular inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 font-heading text-[11px] font-extrabold text-teal-800 shadow-2xs">
-                {ownedItemIds.length}/{STORE_ITEMS.length} Owned
+                {ownedCollectibleCount}/{nonConsumableItems.length} Owned
+              </span>
+              <span className="dx-tabular inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 font-heading text-[11px] font-extrabold text-sky-900 shadow-2xs">
+                <ShieldCheck className="h-3.5 w-3.5 text-sky-700" />
+                {freeStreakFreezes} Freeze Shield{freeStreakFreezes === 1 ? '' : 's'}
               </span>
               {affordableCount > 0 && (
                 <span className="dx-tabular inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 font-heading text-[11px] font-extrabold text-amber-950 shadow-2xs">
@@ -247,13 +297,17 @@ function StorePage() {
           </div>
         )}
         {visibleItems.map((item) => {
-          const isOwned = ownedItemIds.includes(item.id);
+          const isConsumable = isConsumableItem(item);
+          const isOwned = !isConsumable && ownedItemIds.includes(item.id);
           const minLvl = item.minLevel || 1;
           const levelLocked = level < minLvl;
           const limitBlocked = item.price > parentControls.storeSpendingLimit;
           const canAfford = coins >= item.price;
           const canBuy = !isOwned && !levelLocked && !limitBlocked && canAfford;
-          const isEquipped = equipped[item.equipType] === item.equipValue;
+          const isEquipped =
+            !isConsumable &&
+            Boolean(item.equipType && item.equipValue) &&
+            equipped[item.equipType] === item.equipValue;
 
           return (
             <motion.article
@@ -280,7 +334,12 @@ function StorePage() {
                   <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700">
                     {item.category}
                   </span>
-                  {isOwned ? (
+                  {isConsumable ? (
+                    <span className="dx-tabular inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-extrabold text-sky-800">
+                      <ShieldCheck className="h-3 w-3" />
+                      {freeStreakFreezes} Active
+                    </span>
+                  ) : isOwned ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2.5 py-0.5 text-[10px] font-extrabold text-teal-800">
                       <Check className="h-3 w-3" />
                       Owned
@@ -329,14 +388,16 @@ function StorePage() {
                     variant={canBuy ? 'primary' : 'outline'}
                     size="sm"
                     disabled={!canBuy}
-                    onClick={() => setConfirmItem(item)}
+                    onClick={() => openPurchaseConfirm(item)}
                   >
                     {levelLocked
                       ? `LVL ${minLvl} REQ`
                       : limitBlocked
                         ? 'PARENT CAP'
                         : canAfford
-                          ? 'BUY NOW'
+                          ? isConsumable
+                            ? 'BUY SHIELD'
+                            : 'BUY NOW'
                           : 'NEED COINS'}
                   </GameButton>
                 )}
@@ -388,7 +449,7 @@ function StorePage() {
           >
             <button
               type="button"
-              onClick={() => setConfirmItem(null)}
+              onClick={closePurchaseConfirm}
               aria-label="Cancel purchase"
               className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600"
             >
@@ -400,7 +461,7 @@ function StorePage() {
               Confirm Purchase
             </span>
             <h2 className="mt-3 font-heading text-xl font-extrabold text-indigo-950">
-              Unlock {confirmItem.name}?
+              {isConfirmConsumable ? `Buy ${confirmItem.name}?` : `Unlock ${confirmItem.name}?`}
             </h2>
             <p className="mt-2 text-sm text-slate-600">
               This will spend{' '}
@@ -412,21 +473,30 @@ function StorePage() {
                 {coins - confirmItem.price} Coins
               </strong>
               ).
+              {isConfirmConsumable && (
+                <>
+                  {' '}
+                  Shield stock will increase from{' '}
+                  <strong className="dx-tabular text-sky-800">{freeStreakFreezes}</strong> to{' '}
+                  <strong className="dx-tabular text-sky-800">{freeStreakFreezes + 1}</strong>.
+                </>
+              )}
             </p>
 
             <div className="mt-5 flex gap-3">
               <GameButton
                 variant="primary"
                 size="md"
+                disabled={isSubmittingPurchase || !confirmItem}
                 onClick={handleConfirmPurchase}
                 className="flex-1"
               >
-                CONFIRM &amp; EQUIP
+                {isConfirmConsumable ? 'CONFIRM & BUY' : 'CONFIRM & EQUIP'}
               </GameButton>
               <GameButton
                 variant="outline"
                 size="md"
-                onClick={() => setConfirmItem(null)}
+                onClick={closePurchaseConfirm}
               >
                 Cancel
               </GameButton>

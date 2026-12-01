@@ -1,10 +1,30 @@
+import { useContext, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Award, CheckCircle2, Sparkles, X } from 'lucide-react';
+import { GameContext } from '../../context/useGame';
+import { playSoundEffect } from '../../utils/soundEffects';
 import ConfettiBurst from './ConfettiBurst';
 import DexMascot from './DexMascot';
 import GameButton from './GameButton';
 
-function AchievementUnlockModal({ achievement, onClose }) {
+function AchievementUnlockModal({ achievement, onClose, soundEnabled }) {
+  const gameCtx = useContext(GameContext);
+  const resolvedSoundEnabled = Boolean(soundEnabled ?? gameCtx?.settings?.soundEnabled);
+  const playedIdRef = useRef(null);
+
+  useEffect(() => {
+    const id = achievement?.id || null;
+    if (!id) {
+      playedIdRef.current = null;
+      return;
+    }
+    if (playedIdRef.current === id) return;
+    playedIdRef.current = id;
+    playSoundEffect('badge', resolvedSoundEnabled, {
+      eventKey: `achievement-unlock-${id}`,
+    });
+  }, [achievement?.id, resolvedSoundEnabled]);
+
   return (
     <AnimatePresence>
       {achievement && (

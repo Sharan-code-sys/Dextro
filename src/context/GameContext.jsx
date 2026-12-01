@@ -11,6 +11,7 @@ import {
   getStreakBoostInfo,
 } from '../data/levels';
 import { QUEST_DEFINITIONS } from '../data/quests';
+import { STORE_ITEMS } from '../data/rewards';
 import { getPracticeHighFiveMilestone } from '../data/animals';
 import { LEARNING_WORLDS } from '../data/worlds';
 import { DEX_RESPONSES, WORLD_PROFILES } from '../data/platformData';
@@ -31,6 +32,7 @@ import {
   getWeeklyProgressData,
   reconcileCalendarRollover,
   recordDailyActivityEntry,
+  shiftDayKey,
   syncWeeklyXpHistoryEntry,
 } from '../utils/analytics';
 import {
@@ -38,6 +40,49 @@ import {
   loadUserPersistedState,
   saveUserPersistedState,
 } from '../utils/storage';
+
+const CONSUMABLE_STORE_ITEM_IDS = new Set(
+  STORE_ITEMS.filter(
+    (entry) =>
+      entry.consumable ||
+      entry.effectType === 'streak_freeze' ||
+      entry.equipType === 'freeze'
+  ).map((entry) => entry.id)
+);
+
+function isConsumableStoreItem(item) {
+  return Boolean(
+    item &&
+      (item.consumable ||
+        item.effectType === 'streak_freeze' ||
+        item.equipType === 'freeze' ||
+        CONSUMABLE_STORE_ITEM_IDS.has(item.id))
+  );
+}
+
+function sanitizeLegacyConsumables(gameState) {
+  if (!gameState || typeof gameState !== 'object') return gameState;
+  const rawOwned = Array.isArray(gameState.ownedItemIds) ? gameState.ownedItemIds : [];
+  const nextOwned = rawOwned.filter((id) => !CONSUMABLE_STORE_ITEM_IDS.has(id));
+  const rawEquipped =
+    gameState.equipped && typeof gameState.equipped === 'object' ? gameState.equipped : {};
+  const hasLegacyFreeze = Object.prototype.hasOwnProperty.call(rawEquipped, 'freeze');
+
+  if (nextOwned.length === rawOwned.length && !hasLegacyFreeze) {
+    return gameState;
+  }
+
+  const nextEquipped = { ...rawEquipped };
+  if (hasLegacyFreeze) {
+    delete nextEquipped.freeze;
+  }
+
+  return {
+    ...gameState,
+    ownedItemIds: nextOwned,
+    equipped: nextEquipped,
+  };
+}
 
 function buildDefaultState() {
   const todayKey = getLocalDayKey(0);
@@ -283,18 +328,38 @@ function evaluateAchievementsAndLevel(
 
   if (markActivity && state.lastActiveDayKey !== state.currentDayKey) {
     const gap = daysBetweenDayKeys(state.lastActiveDayKey, state.currentDayKey);
-    if (!state.lastActiveDayKey || gap === 1) {
+    if (!state.lastActiveDayKey || gap <= 0 || gap === 1) {
       nextStreak = state.streak + 1;
-    } else if (gap === 2 && nextFreezes > 0) {
-      nextFreezes -= 1;
-      nextStreak = state.streak + 1;
-      const skippedDayKey = getLocalDayKey((state.dayOffset || 0) - 1);
-      if (!nextStreakFrozenHistory.includes(skippedDayKey)) {
-        nextStreakFrozenHistory = [...nextStreakFrozenHistory, skippedDayKey].slice(-30);
-      }
-      streakToastNote = ' (Streak Freeze protected your streak!)';
     } else if (gap > 1) {
-      nextStreak = 1;
+      let streakProtectedAcrossGap = state.streak > 0;
+      let consumedAnyShieldNow = false;
+      const missedCount = Math.min(365, gap - 1);
+      for (let i = 1; i <= missedCount; i += 1) {
+        const missedKey = shiftDayKey(state.lastActiveDayKey, i);
+        if (!missedKey) {
+          streakProtectedAcrossGap = false;
+          break;
+        }
+        if (nextStreakFrozenHistory.includes(missedKey)) {
+          continue;
+        }
+        if (nextFreezes > 0) {
+          nextFreezes -= 1;
+          nextStreakFrozenHistory = [...nextStreakFrozenHistory, missedKey].slice(-30);
+          consumedAnyShieldNow = true;
+        } else {
+          streakProtectedAcrossGap = false;
+          break;
+        }
+      }
+      if (streakProtectedAcrossGap) {
+        nextStreak = state.streak + 1;
+        if (consumedAnyShieldNow) {
+          streakToastNote = ' (Streak Freeze protected your streak!)';
+        }
+      } else {
+        nextStreak = 1;
+      }
     }
     nextBrokenStreak = 0;
     nextLongestStreak = Math.max(nextLongestStreak, nextStreak);
@@ -714,60 +779,92 @@ function gameReducer(state, action) {
     }
 
     case 'PURCHASE_STORE_ITEM': {
-      const { item } = action.payload;
+      const { item } = action.payload || {};
+      const storeItem = STORE_ITEMS.find((entry) => entry.id === item?.id) || item;
+      if (!storeItem) return state;
+
+      const isConsumable = isConsumableStoreItem(storeItem);
+      const isStreakFreezeConsumable = Boolean(
+        storeItem.effectType === 'streak_freeze' ||
+          storeItem.id === 'item-streak-freeze' ||
+          storeItem.equipType === 'freeze'
+      );
       const levelInfo = getLevelInfo(state.xp);
-      if (state.ownedItemIds.includes(item.id)) {
+
+      if (!isConsumable && state.ownedItemIds.includes(storeItem.id)) {
         return {
           ...state,
-          toast: { id: `dup-${item.id}`, message: `You already own ${item.name}!` },
+          toast: { id: `dup-${storeItem.id}`, message: `You already own ${storeItem.name}!` },
         };
       }
-      if (item.minLevel && levelInfo.level < item.minLevel) {
+      if (storeItem.minLevel && levelInfo.level < storeItem.minLevel) {
         return {
           ...state,
           toast: {
-            id: `lvl-${item.id}`,
-            message: `Reach Level ${item.minLevel} to unlock ${item.name}!`,
+            id: `lvl-${storeItem.id}`,
+            message: `Reach Level ${storeItem.minLevel} to unlock ${storeItem.name}!`,
           },
         };
       }
-      if (item.price > state.parentControls.storeSpendingLimit) {
+      if (storeItem.price > state.parentControls.storeSpendingLimit) {
         return {
           ...state,
           toast: {
-            id: `limit-${item.id}`,
+            id: `limit-${storeItem.id}`,
             message: `Blocked by Parent Spending Limit (${state.parentControls.storeSpendingLimit} Coins).`,
           },
         };
       }
-      if (state.coins < item.price) {
+      if (state.coins < storeItem.price) {
         return {
           ...state,
           toast: {
-            id: `short-${item.id}-${state.coins}`,
-            message: `Need ${item.price - state.coins} more DEX Coins for ${item.name}.`,
+            id: `short-${storeItem.id}-${state.coins}`,
+            message: `Need ${storeItem.price - state.coins} more DEX Coins for ${storeItem.name}.`,
           },
         };
       }
 
+      const nextOwnedItemIds = isConsumable
+        ? state.ownedItemIds.filter((id) => id !== storeItem.id)
+        : [...state.ownedItemIds, storeItem.id];
+
       const nextEquipped = { ...state.equipped };
-      if (item.equipType && item.equipValue) {
-        nextEquipped[item.equipType] = item.equipValue;
+      if (Object.prototype.hasOwnProperty.call(nextEquipped, 'freeze')) {
+        delete nextEquipped.freeze;
       }
+      if (!isConsumable && storeItem.equipType && storeItem.equipValue) {
+        nextEquipped[storeItem.equipType] = storeItem.equipValue;
+      }
+
+      const currentFreezes = Math.max(0, Number(state.freeStreakFreezes || 0));
+      const nextFreezes = isStreakFreezeConsumable ? currentFreezes + 1 : currentFreezes;
+      const remainingCoins = state.coins - storeItem.price;
 
       const updatedPurchaseState = {
         ...state,
-        coins: state.coins - item.price,
-        ownedItemIds: [...state.ownedItemIds, item.id],
+        coins: remainingCoins,
+        ownedItemIds: nextOwnedItemIds,
         equipped: nextEquipped,
-        freeStreakFreezes:
-          item.equipType === 'freeze' ? state.freeStreakFreezes + 1 : state.freeStreakFreezes,
+        freeStreakFreezes: nextFreezes,
         companion: {
           ...state.companion,
           mood: 'proud',
-          lastReaction: `Ooh! I love wearing ${item.name}!`,
+          lastReaction: isStreakFreezeConsumable
+            ? `Shield stocked! You now have ${nextFreezes} Streak Freeze Shield${nextFreezes === 1 ? '' : 's'} ready.`
+            : `Ooh! I love wearing ${storeItem.name}!`,
         },
-        toast: { id: `bought-${item.id}`, message: `Purchased & equipped ${item.name}!` },
+        toast: isConsumable
+          ? {
+              id: `bought-${storeItem.id}-${remainingCoins}-${nextFreezes}`,
+              message: isStreakFreezeConsumable
+                ? `Purchased ${storeItem.name}! (${nextFreezes} Shield${nextFreezes === 1 ? '' : 's'} active)`
+                : `Purchased ${storeItem.name}!`,
+            }
+          : {
+              id: `bought-${storeItem.id}`,
+              message: `Purchased & equipped ${storeItem.name}!`,
+            },
       };
 
       return {
@@ -777,20 +874,24 @@ function gameReducer(state, action) {
     }
 
     case 'EQUIP_STORE_ITEM': {
-      const { item } = action.payload;
-      if (!state.ownedItemIds.includes(item.id)) return state;
-      const currentVal = state.equipped[item.equipType];
-      const toggled = currentVal === item.equipValue ? null : item.equipValue;
+      const { item } = action.payload || {};
+      const storeItem = STORE_ITEMS.find((entry) => entry.id === item?.id) || item;
+      if (!storeItem || isConsumableStoreItem(storeItem) || !storeItem.equipType) {
+        return state;
+      }
+      if (!state.ownedItemIds.includes(storeItem.id)) return state;
+      const currentVal = state.equipped[storeItem.equipType];
+      const toggled = currentVal === storeItem.equipValue ? null : storeItem.equipValue;
       return {
         ...state,
         equipped: {
           ...state.equipped,
-          [item.equipType]:
-            toggled || (item.equipType === 'skin' ? 'from-indigo-600 to-purple-600' : null),
+          [storeItem.equipType]:
+            toggled || (storeItem.equipType === 'skin' ? 'from-indigo-600 to-purple-600' : null),
         },
         toast: {
-          id: `eq-${item.id}-${Boolean(toggled)}`,
-          message: toggled ? `Equipped ${item.name}!` : `Unequipped ${item.name}.`,
+          id: `eq-${storeItem.id}-${Boolean(toggled)}`,
+          message: toggled ? `Equipped ${storeItem.name}!` : `Unequipped ${storeItem.name}.`,
         },
       };
     }
@@ -1051,11 +1152,12 @@ function gameReducer(state, action) {
         nextScopeId,
         buildDefaultState()
       );
+      const cleanLoaded = sanitizeLegacyConsumables(loaded);
       return {
-        ...loaded,
+        ...cleanLoaded,
         ownerScopeId: nextScopeId,
         legacyMigration: migration,
-        notifications: syncNotifications(loaded),
+        notifications: syncNotifications(cleanLoaded),
         levelUpEvent: null,
         achievementPopup: null,
         toast: null,
@@ -1089,11 +1191,12 @@ export function GameProvider({ children }) {
       initialScope,
       buildDefaultState()
     );
+    const cleanLoaded = sanitizeLegacyConsumables(loaded);
     return {
-      ...loaded,
+      ...cleanLoaded,
       ownerScopeId: initialScope,
       legacyMigration: migration,
-      notifications: syncNotifications(loaded),
+      notifications: syncNotifications(cleanLoaded),
     };
   });
 

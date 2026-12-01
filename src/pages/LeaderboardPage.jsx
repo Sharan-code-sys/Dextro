@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useGame } from '../context/useGame';
-import { DEMO_LEADERBOARD_USERS, LEAGUES } from '../data/demoUsers';
+import { LEAGUES } from '../data/demoUsers';
 import { GRADE_BANDS } from '../data/levels';
 import AnimatedCounter from '../components/common/AnimatedCounter';
 import { FoundationSectionBuddy } from '../components/foundation/FoundationAnimalSquad';
@@ -50,11 +50,9 @@ function LeaderboardPage() {
   const {
     xp,
     coins = 0,
-    sessionXp,
-    streak,
-    equipped,
     settings,
     parentControls,
+    getLeaderboardData,
   } = useGame();
   const [tab, setTab] = useState('weekly'); // 'weekly' | 'global' | 'friends'
   const [medalOffset, setMedalOffset] = useState(0);
@@ -99,29 +97,8 @@ function LeaderboardPage() {
     if (xp >= lg.minXp) currentLeague = lg;
   }
 
-  const bandUsers = DEMO_LEADERBOARD_USERS.filter((u) => u.band === band);
-
-  const selfEntry = {
-    id: 'self-user',
-    band,
-    handle: `${user.username} (You)`,
-    grade: user.gradeLabel.split('·')[0].trim(),
-    weeklyXp: sessionXp + 180,
-    globalXp: xp + 320,
-    streak,
-    isFriend: true,
-    isSelf: true,
-    avatar: user.avatarInitials,
-    skin: equipped.skin || 'from-indigo-600 to-purple-600',
-    frame: equipped.frame || '',
-  };
-
-  const baseList =
-    tab === 'friends' ? bandUsers.filter((u) => u.isFriend) : bandUsers;
-
-  const combined = [...baseList, selfEntry].sort((a, b) =>
-    tab === 'global' ? b.globalXp - a.globalXp : b.weeklyXp - a.weeklyXp
-  );
+  const { standings: combined } = getLeaderboardData(tab);
+  const { standings: cohortStandings } = getLeaderboardData('weekly');
 
   const topThree = combined.slice(0, 3);
   const podiumOrder = [topThree[1], topThree[0], topThree[2]].filter(Boolean);
@@ -130,19 +107,7 @@ function LeaderboardPage() {
     (offset) => MEDAL_CAROUSEL[(medalOffset + offset) % MEDAL_CAROUSEL.length]
   );
 
-  const cohortPeers = [
-    ...bandUsers,
-    {
-      id: 'you',
-      handle: user?.username || 'You',
-      grade: user?.gradeLabel || bandMeta.classesRange,
-      weeklyXp: Math.max(sessionXp, 120),
-      globalXp: xp,
-      streak,
-      avatar: user?.avatarInitials || 'DX',
-      isYou: true,
-    },
-  ].sort((a, b) => b.globalXp - a.globalXp);
+  const cohortPeers = cohortStandings.slice(0, 3);
 
   return (
     <div className="space-y-6">
@@ -430,17 +395,17 @@ function LeaderboardPage() {
               </a>
             </div>
             <div className="space-y-1.5">
-              {cohortPeers.slice(0, 3).map((peer, idx) => (
+              {cohortPeers.map((peer, idx) => (
                 <div
                   key={peer.id}
                   className={`flex items-center justify-between rounded-xl px-3 py-1.5 text-xs font-bold ${
-                    peer.isYou ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-950'
+                    peer.isSelf ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-950'
                   }`}
                 >
                   <span>
-                    #{idx + 1} {peer.handle} {peer.isYou ? '(You)' : ''}
+                    #{idx + 1} {peer.handle}
                   </span>
-                  <span className="dx-tabular">{peer.globalXp} XP</span>
+                  <span className="dx-tabular">{peer.weeklyXp} Weekly XP</span>
                 </div>
               ))}
             </div>

@@ -12,14 +12,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useGame } from '../context/useGame';
-import { GRADE_BANDS } from '../data/levels';
-import { ALL_JOURNEY_NODES } from '../data/worlds';
+import { AI_DAILY_CREDITS, GRADE_BANDS } from '../data/levels';
+import { ALL_JOURNEY_NODES, LEARNING_WORLDS } from '../data/worlds';
 import { WeeklyXpBarChart } from '../components/charts/ProgressCharts';
 import GameButton from '../components/common/GameButton';
 import { FoundationSectionBuddy } from '../components/foundation/FoundationAnimalSquad';
 
-function ParentDashboardPage() {
-  const { user } = useAuth();
+function ParentDashboardContent({ user }) {
   const {
     xp,
     streak,
@@ -28,7 +27,9 @@ function ParentDashboardPage() {
     parentControls,
     updateParentControls,
     reportedAiIds,
-    activeProfile,
+    weeklyProgress = [],
+    weeklyStudyMinutes = 0,
+    accuracyStats = { avgAccuracy: null, hasData: false },
   } = useGame();
 
   const [pinInput, setPinInput] = useState('');
@@ -87,21 +88,14 @@ function ParentDashboardPage() {
 
   const bandMeta = GRADE_BANDS[user?.band || 'foundation'] || GRADE_BANDS.foundation;
   const lessonVals = Object.entries(completedLessons);
-  const avgAccuracy =
-    lessonVals.length > 0
-      ? Math.round(
-          lessonVals.reduce((s, [, v]) => s + (v.accuracy || 90), 0) /
-            lessonVals.length
-        )
-      : 90;
+  const completedWorlds = LEARNING_WORLDS.filter((w) => {
+    const lastNode = w.nodes[w.nodes.length - 1];
+    return Boolean(lastNode && completedLessons[lastNode.id]);
+  }).length;
 
-  const weeklyMins =
-    activeProfile.weeklyProgress.reduce((s, d) => s + (d.mins || 15), 0) +
-    lessonVals.length * 6;
-
-  // Identify chapters needing revision (lowest accuracy < 80% or unstarted next nodes)
+  // Identify chapters needing revision (lowest accuracy < 85%)
   const weakAreas = lessonVals
-    .filter(([, meta]) => (meta.accuracy || 100) < 85)
+    .filter(([, meta]) => Number(meta.accuracy) < 85)
     .map(([id, meta]) => {
       const node = ALL_JOURNEY_NODES.find((n) => n.id === id);
       return {
@@ -153,25 +147,29 @@ function ParentDashboardPage() {
         <div className="dx-surface-card rounded-3xl border border-indigo-100 bg-white p-5 shadow-md">
           <Clock className="h-6 w-6 text-indigo-600" />
           <p className="dx-tabular mt-2 font-heading text-2xl font-extrabold text-indigo-950">
-            {weeklyMins} mins
+            {weeklyStudyMinutes} mins
           </p>
-          <p className="text-xs text-slate-500">Estimated Weekly Study Time</p>
+          <p className="text-xs text-slate-500">Weekly Tracked Study Time</p>
         </div>
 
         <div className="dx-surface-card rounded-3xl border border-teal-100 bg-white p-5 shadow-md">
           <CheckCircle2 className="h-6 w-6 text-teal-600" />
           <p className="dx-tabular mt-2 font-heading text-2xl font-extrabold text-indigo-950">
-            {progressMetrics.chaptersCompleted} / 6
+            {completedWorlds} / {LEARNING_WORLDS.length}
           </p>
-          <p className="text-xs text-slate-500">Chapters / Worlds Completed</p>
+          <p className="text-xs text-slate-500">
+            Worlds Completed ({progressMetrics.completedLessonsTotal} nodes)
+          </p>
         </div>
 
         <div className="dx-surface-card rounded-3xl border border-purple-100 bg-white p-5 shadow-md">
           <Target className="h-6 w-6 text-purple-600" />
           <p className="dx-tabular mt-2 font-heading text-2xl font-extrabold text-indigo-950">
-            {avgAccuracy}%
+            {accuracyStats.hasData ? `${accuracyStats.avgAccuracy}%` : '—'}
           </p>
-          <p className="text-xs text-slate-500">Average Quiz Accuracy</p>
+          <p className="text-xs text-slate-500">
+            {accuracyStats.hasData ? 'Average Quiz Accuracy' : 'Average Accuracy (No data yet)'}
+          </p>
         </div>
 
         <div className="dx-surface-card rounded-3xl border border-amber-100 bg-white p-5 shadow-md">
@@ -193,7 +191,7 @@ function ParentDashboardPage() {
             <p className="mb-3 text-xs text-slate-500">
               Consistent short sessions outperform cramming across all grades.
             </p>
-            <WeeklyXpBarChart data={activeProfile.weeklyProgress} />
+            <WeeklyXpBarChart data={weeklyProgress} />
           </div>
 
           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
@@ -201,7 +199,11 @@ function ParentDashboardPage() {
               <AlertTriangle className="h-4 w-4 text-orange-600" />
               Topics Needing Light Review
             </h3>
-            {weakAreas.length > 0 ? (
+            {lessonVals.length === 0 ? (
+              <p className="mt-1.5 text-xs text-amber-900">
+                No completed lessons recorded yet — weekly review topics will appear once lessons begin.
+              </p>
+            ) : weakAreas.length > 0 ? (
               <ul className="mt-2 space-y-1.5 text-xs font-semibold text-amber-900">
                 {weakAreas.map((w) => (
                   <li key={w.title}>
@@ -249,7 +251,7 @@ function ParentDashboardPage() {
             {
               key: 'aiEnabled',
               title: 'Enable Dex AI Study Tutor',
-              desc: 'Allow step-by-step simulated tutoring (10 daily credits cap).',
+              desc: `Allow step-by-step simulated tutoring (${AI_DAILY_CREDITS} daily credits cap).`,
               val: parentControls.aiEnabled,
             },
           ].map((ctrl) => (
@@ -306,6 +308,11 @@ function ParentDashboardPage() {
       </div>
     </div>
   );
+}
+
+function ParentDashboardPage() {
+  const { user } = useAuth();
+  return <ParentDashboardContent key={user?.id || 'guest'} user={user} />;
 }
 
 export default ParentDashboardPage;

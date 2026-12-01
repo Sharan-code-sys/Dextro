@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { playSoundEffect } from '../../utils/soundEffects';
 import AnimalArtwork from './AnimalArtwork';
 import DexMascot from '../mascot/DexMascot';
 
@@ -41,7 +40,6 @@ function RouteLoader({
   label = 'Loading...',
   routePath = '',
   band = 'foundation',
-  soundEnabled = false,
   overlay = false,
 }) {
   const [poppedIds, setPoppedIds] = useState([]);
@@ -55,7 +53,6 @@ function RouteLoader({
   const handlePop = (id) => {
     if (poppedIds.includes(id)) return;
     setPoppedIds((prev) => [...prev, id]);
-    playSoundEffect('coin', soundEnabled);
   };
 
   const caughtCount = poppedIds.length;
@@ -73,7 +70,6 @@ function RouteLoader({
           type="button"
           onClick={() => {
             setDexHop((h) => h + 1);
-            playSoundEffect('correct', soundEnabled);
           }}
           aria-label="High-five Dex while loading"
           animate={
@@ -98,7 +94,6 @@ function RouteLoader({
             type="button"
             onClick={() => {
               setDexHop((h) => h + 1);
-              playSoundEffect('coin', soundEnabled);
             }}
             aria-label="Boop loading buddy"
             animate={{ y: [0, -2.5, 0], rotate: [-4, 4, -4] }}

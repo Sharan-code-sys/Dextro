@@ -1,4 +1,4 @@
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, LogOut, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
@@ -118,10 +118,50 @@ function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
   const shellRef = useRef(null);
+  const avatarMenuRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { xp = 0, coins = 0, streak = 0, unreadNotificationsCount = 0, equipped = {} } = useGame();
+
+  useEffect(() => {
+    if (!avatarMenuOpen) return undefined;
+
+    const handleOutside = (event) => {
+      const container = avatarMenuRef.current;
+      if (!container) return;
+      if (typeof container.contains === 'function' && container.contains(event.target)) {
+        return;
+      }
+      setAvatarMenuOpen(false);
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setAvatarMenuOpen(false);
+      }
+    };
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('mousedown', handleOutside);
+      document.addEventListener('click', handleOutside);
+      document.addEventListener('keydown', handleEscape);
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('keydown', handleEscape);
+    }
+
+    return () => {
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('mousedown', handleOutside);
+        document.removeEventListener('click', handleOutside);
+        document.removeEventListener('keydown', handleEscape);
+      }
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('keydown', handleEscape);
+      }
+    };
+  }, [avatarMenuOpen]);
 
   const routeTheme = getRouteTheme(location.pathname);
   const isPlixieSpaceRoute = routeTheme.isSpace;
@@ -226,7 +266,7 @@ function AppLayout() {
             </NavLink>
 
             {/* Avatar Dropdown */}
-            <div className="relative">
+            <div ref={avatarMenuRef} className="relative">
               <button
                 type="button"
                 onClick={() => setAvatarMenuOpen((p) => !p)}

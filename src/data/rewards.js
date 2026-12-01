@@ -116,8 +116,10 @@ export const STORE_ITEMS = [
     price: 35,
     minLevel: 1,
     description: 'Auto-protects 1 missed study day so your streak stays safe!',
-    equipType: 'freeze',
-    equipValue: 'shield',
+    consumable: true,
+    effectType: 'streak_freeze',
+    equipType: null,
+    equipValue: null,
     colorBg: 'from-sky-500 to-indigo-600',
   },
   {

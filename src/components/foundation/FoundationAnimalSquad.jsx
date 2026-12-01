@@ -21,7 +21,6 @@ const LIGHT_VARIANTS = {
  * Interactive Zoo Squad banner rendered ONLY for Classes 1-7 (Foundation band).
  */
 export function FoundationWonderBanner({ band }) {
-  const { settings } = useGame();
   const [stickerCount, setStickerCount] = useState(0);
   const [selectedId, setSelectedId] = useState('bunny');
   const [animalTaps, setAnimalTaps] = useState({ panda: 1, fox: 2, bunny: 1 });
@@ -38,7 +37,6 @@ export function FoundationWonderBanner({ band }) {
     const nextAccessoryTap = (animalTaps[animal.id] || 0) + 1;
     setAnimalTaps((prev) => ({ ...prev, [animal.id]: nextAccessoryTap }));
     const look = COOL_ACCESSORIES[nextAccessoryTap % COOL_ACCESSORIES.length];
-    playSoundEffect('coin', Boolean(settings?.soundEnabled));
     setSparkCheer(
       `${animal.name} (${look.label}): "${animal.cheers[next % animal.cheers.length]}"`
     );
@@ -160,6 +158,9 @@ export function FoundationSectionBuddy({
 
     const handleClaim = () => {
       if (!isUnlocked) return;
+      playSoundEffect('coin', Boolean(settings?.soundEnabled), {
+        eventKey: `high-five-claim-${nextMilestoneNum}`,
+      });
       claimPracticeHighFive(nextMilestoneNum);
       onHighFiveClaimed?.();
     };
@@ -279,7 +280,6 @@ export function FoundationSectionBuddy({
 
   const handleCheerTap = () => {
     setTapCount((c) => c + 1);
-    playSoundEffect('coin', Boolean(settings?.soundEnabled));
   };
 
   return (

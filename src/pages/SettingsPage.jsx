@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -19,7 +19,6 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useGame } from '../context/useGame';
 import { GRADE_BANDS } from '../data/levels';
-import { playSoundEffect } from '../utils/soundEffects';
 import GameButton from '../components/common/GameButton';
 import { FoundationSectionBuddy } from '../components/foundation/FoundationAnimalSquad';
 
@@ -30,8 +29,7 @@ const AVATAR_PRESETS = [
   { id: 'coral', label: 'Coral Pink', cls: 'from-rose-500 to-pink-500' },
 ];
 
-function SettingsPage() {
-  const { user, updateProfileInfo, logout } = useAuth();
+function SettingsPageContent({ user, updateProfileInfo, logout }) {
   const {
     settings,
     updateSettings,
@@ -44,18 +42,34 @@ function SettingsPage() {
   } = useGame();
   const navigate = useNavigate();
 
-  const [displayName, setDisplayName] = useState(user.displayName);
-  const [classNum, setClassNum] = useState(user.classNum || 5);
+  const [displayName, setDisplayName] = useState(user?.displayName || '');
+  const [classNum, setClassNum] = useState(user?.classNum || 5);
   const [savedFlag, setSavedFlag] = useState(false);
+  const savedTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+        savedTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
     updateProfileInfo({
-      displayName: displayName.trim() || user.displayName,
+      displayName: displayName.trim() || user?.displayName || 'Explorer',
       classNum: Number(classNum),
     });
     setSavedFlag(true);
-    window.setTimeout(() => setSavedFlag(false), 2200);
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current);
+    }
+    savedTimerRef.current = window.setTimeout(() => {
+      savedTimerRef.current = null;
+      setSavedFlag(false);
+    }, 2200);
   };
 
   const handleLogout = () => {
@@ -63,7 +77,7 @@ function SettingsPage() {
     navigate('/login');
   };
 
-  const currentBandMeta = GRADE_BANDS[user.band || 'foundation'] || GRADE_BANDS.foundation;
+  const currentBandMeta = GRADE_BANDS[user?.band || 'foundation'] || GRADE_BANDS.foundation;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -162,7 +176,7 @@ function SettingsPage() {
               )}
             </GameButton>
             <span className="text-xs text-slate-500">
-              Demo Email: <strong>{user.email}</strong>
+              Demo Email: <strong>{user?.email || ''}</strong>
             </span>
           </div>
         </form>
@@ -208,7 +222,6 @@ function SettingsPage() {
                 friendsEnabled: true,
                 themeMode: 'light',
               });
-              playSoundEffect('coin', true);
             }}
             className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1.5 font-heading text-xs font-bold text-indigo-800 hover:bg-indigo-100"
           >
@@ -306,11 +319,6 @@ function SettingsPage() {
                   onClick={() => {
                     const nextVal = !item.value;
                     updateSettings({ [item.key]: nextVal });
-                    if (item.key === 'soundEnabled' && nextVal) {
-                      playSoundEffect('coin', true);
-                    } else if (settings.soundEnabled) {
-                      playSoundEffect('correct', true);
-                    }
                   }}
                   className={`min-h-[36px] min-w-[74px] rounded-full px-3 font-heading text-xs font-extrabold transition ${
                     item.value
@@ -396,6 +404,18 @@ function SettingsPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+function SettingsPage() {
+  const { user, updateProfileInfo, logout } = useAuth();
+  return (
+    <SettingsPageContent
+      key={user?.id || 'guest'}
+      user={user}
+      updateProfileInfo={updateProfileInfo}
+      logout={logout}
+    />
   );
 }
 

@@ -45,7 +45,7 @@ function StreakTrackerCard({ compact = false }) {
     STREAK_MILESTONES[STREAK_MILESTONES.length - 1];
   const milestonePct = Math.min(
     100,
-    Math.round((streak / Math.max(1, nextMilestone.days)) * 100)
+    Math.max(0, Math.round((streak / Math.max(1, nextMilestone.days)) * 100))
   );
 
   const deltas = Array.from({ length: windowDays }, (_, idx) => -(windowDays - 1) + idx);
@@ -223,7 +223,7 @@ function StreakTrackerCard({ compact = false }) {
         </div>
         <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-amber-100 p-0.5">
           <div
-            style={{ width: `${Math.max(8, milestonePct)}%` }}
+            style={{ width: `${milestonePct}%` }}
             className="h-full rounded-full bg-gradient-to-r from-orange-500 via-amber-400 to-teal-500 transition-all"
           />
         </div>

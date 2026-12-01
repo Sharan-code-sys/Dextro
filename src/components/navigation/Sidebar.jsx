@@ -65,7 +65,10 @@ function Sidebar({ collapsed, onToggleCollapse }) {
   } = useGame();
   const levelPct = Math.min(
     100,
-    Math.round(((levelMeta?.xpIntoLevel ?? 0) / Math.max(1, levelMeta?.xpSpan ?? 200)) * 100)
+    Math.max(
+      0,
+      Math.round(((levelMeta?.xpIntoLevel ?? 0) / Math.max(1, levelMeta?.xpSpan ?? 200)) * 100)
+    )
   );
 
   return (
@@ -177,7 +180,7 @@ function Sidebar({ collapsed, onToggleCollapse }) {
             <div className="space-y-1">
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-indigo-950/80">
                 <div
-                  style={{ width: `${Math.max(8, levelPct)}%` }}
+                  style={{ width: `${levelPct}%` }}
                   className="h-full rounded-full bg-gradient-to-r from-yellow-300 to-teal-400"
                 />
               </div>

@@ -72,13 +72,8 @@ function DextroRouterShell() {
   }, [location.pathname]);
 
   useEffect(() => {
-    setFocusAmbience(musicEnabled);
-    if (!musicEnabled) return undefined;
-    const unlockAmbience = () => setFocusAmbience(true);
-    window.addEventListener('pointerdown', unlockAmbience, { once: true });
-    return () => {
-      window.removeEventListener('pointerdown', unlockAmbience);
-    };
+    setFocusAmbience(false);
+    void musicEnabled;
   }, [musicEnabled]);
 
   useEffect(() => {
@@ -106,7 +101,6 @@ function DextroRouterShell() {
               <RouteLoader
                 routePath={location.pathname}
                 band={band}
-                soundEnabled={Boolean(settings?.soundEnabled)}
               />
             }
           >
@@ -141,11 +135,16 @@ function DextroRouterShell() {
         </Suspense>
       </ErrorBoundary>
 
-      <LevelUpModal event={levelUpEvent} onClose={dismissLevelUp} />
+      <LevelUpModal
+        event={levelUpEvent}
+        onClose={dismissLevelUp}
+        soundEnabled={Boolean(settings?.soundEnabled)}
+      />
 
       <AchievementUnlockModal
         achievement={achievementPopup}
         onClose={dismissAchievementPopup}
+        soundEnabled={Boolean(settings?.soundEnabled)}
       />
 
       {askDexOpen && <AskDexDrawer onClose={() => setAskDexOpen(false)} />}
@@ -157,7 +156,6 @@ function DextroRouterShell() {
             overlay
             routePath={transitionRoute}
             band={band}
-            soundEnabled={Boolean(settings?.soundEnabled)}
           />
         )}
       </AnimatePresence>

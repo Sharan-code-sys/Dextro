@@ -9,7 +9,10 @@ function XPProgressBar({
   totalXp,
   compact = false,
 }) {
-  const pct = Math.min(100, Math.max(6, Math.round((xpInLevel / xpRequired) * 100)));
+  const safeRequired = Math.max(1, Number(xpRequired) || 1);
+  const safeInto = Math.max(0, Number(xpInLevel) || 0);
+  const rawPct = Math.round((safeInto / safeRequired) * 100);
+  const pct = safeInto === 0 ? 0 : Math.min(100, Math.max(4, rawPct));
 
   return (
     <div className={compact ? 'min-w-[170px]' : 'w-full'}>
