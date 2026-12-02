@@ -666,26 +666,56 @@ export const SAMPLE_QUIZZES = {
 export const DEX_RESPONSES = {
   foundation: {
     default:
-      'Woohoo, great question! Think of tricky Maths or Science ideas like LEGO blocks: break one big step into two tiny pieces. Want me to explain Fractions or Plant Sunlight with a story?',
+      'Woohoo, great question! Think of tricky concepts across Maths, Science, English, Social Science, or Computing like LEGO blocks: break one big step into two tiny pieces. Which topic should we tackle next?',
     fraction:
       'Think of 1/2 as sharing 1 dosa right down the middle! If you cut each half into 2 smaller pieces, you get 2 out of 4 pieces—same yummy amount, just smaller slices!',
     quiz:
       'Remember: take a deep breath, read all 4 choices calmly, and eliminate the ones that look impossible first. Even if you miss one, you still keep every Star & Coin you earned!',
+    science:
+      'Great Science curiosity! Ask "What goes in, what changes, and what comes out?"—for example, green leaves absorb water + CO₂ + sunlight and release oxygen + glucose, while Earth recycles rain via Evaporation → Condensation → Precipitation!',
+    maths:
+      'Numbers become friendly when you group Tens and Ones or draw quick diagrams! For fractions, align denominators; for area vs. perimeter, trace the fence outside (perimeter) vs. tiles covering the floor (area).',
+    english:
+      'Strong writing shines with clear Nouns (who/what), vivid Adjectives (what kind), and accurate Verbs (tense)! Always check end punctuation (? for asking, . for telling) and clue words right nearby.',
+    social:
+      'On any map, trace the Compass Rose first (North up) and locate 0° Equator for warm tropical regions. In local civics, Gram Sabhas and Panchayats connect community voices right from the village level!',
+    cs:
+      'Computers think step-by-step in binary (0 and 1)! When coding or following an algorithm, check step order carefully—and pack repeating instructions neatly inside a Repeat Loop!',
   },
   explorer: {
     default:
-      'Smart question! Instead of giving away the final answer right away, here is a clue: identify what quantities are given, write the standard formula, and check SI units first. Which chapter should we break down?',
+      'Smart question! Instead of giving away the final answer right away, here is a clue: identify what quantities are given, write the standard formula or grammar/code rule first, and verify units or boundary cases. Which topic are we unpacking?',
     motion:
       'Let’s use Socratic thinking: in Newton’s 3rd Law, when you push a wall forward, why don’t the two forces cancel? Hint: ask yourself how many different objects are receiving those forces!',
     quiz:
-      'Before locking an MCQ, verify whether the question asks for velocity vs. acceleration, and double-check unit conversions (km/h → m/s by multiplying 5/18).',
+      'Before locking an MCQ, verify whether the question asks for velocity vs. acceleration, active vs. passive tense, or 0-based index position in Python lists, and convert km/h → m/s using ×5/18!',
+    science:
+      'Great Explorer Science prompt! Check governing laws: Force = ma, Pressure = Force/Area, Ohm’s Law V = I·R (series adds R, parallel creates lower-resistance branches), and chemical balancing adjusts front coefficients only!',
+    maths:
+      'In Classes 8–10 Maths, write knowns cleanly before solving: balance linear equations step-by-step, check Discriminant Δ = b² − 4ac for quadratic root nature, and anchor triangles via sin²θ + cos²θ = 1!',
+    english:
+      'In senior grammar, track who performs vs. receives action (Active vs. Passive stays in the SAME tense!), match modal verbs smoothly, and backshift verbs inside past Reported Speech ("am" → "was").',
+    social:
+      'Look for cause-and-effect connections: Primary (farming) → Secondary (manufacturing) → Tertiary (services), separation of Legislature/Executive/Judiciary, and how Southwest Monsoon wind shifts drive seasonal rainfall.',
+    cs:
+      'Trace Python line-by-line cleanly: list indexing starts at 0, range(5) stops at 4, AND needs both True. Online, protect accounts by checking domain URLs against phishing and enabling Two-Factor Authentication!',
   },
   achiever: {
     default:
-      'Let’s approach this systematically. State your target expression or boundary condition, check symmetry (spherical, cylindrical, or planar), and watch out for sign conventions in Board marking schemes.',
+      'Let’s approach this systematically. State your governing relation, boundary conditions, and domain or sign constraints first—whether analyzing Calculus limits, Equilibrium, Double-Entry ledgers, or Relational SQL.',
     gauss:
       'For Gauss’s Law numericals: (1) Identify symmetry, (2) Verify θ between E and dA on every face of your Gaussian surface, and (3) Include only charges strictly inside the enclosed volume.',
     quiz:
-      'In timed drills, mark calculation-heavy items for review after securing quick conceptual questions—accuracy under time pressure beats rushing.',
+      'In timed drills, secure high-confidence conceptual items first before tackling multi-step calculations—protect accuracy by checking units, signs, and edge cases.',
+    science:
+      'Pinpoint which conservation law or thermodynamic state function governs each phase: First Law ΔU = q + w (state functions U, H vs. path functions q, w), ΔG < 0 spontaneity, and Central Dogma DNA → mRNA → Protein!',
+    maths:
+      'Check function domain restrictions first (nonzero denominators, > 0 under even roots), simplify limits by factoring indeterminate 0/0 holes before substitution, and connect x(t) → v(t) = dx/dt → a(t) = d²x/dt²!',
+    english:
+      'Evaluate arguments rigorously across Logos (evidence), Ethos (credibility), and Pathos (emotion). In précis writing, compress to ~1/3rd length in objective third-person voice without inserting outside opinions.',
+    social:
+      'Check Commerce & Humanities foundations: Accounting Equation keeps Assets = Liabilities + Capital in perpetual balance, GDP = C + I + G + (X−M), and Primary contemporary records outrank secondary commentary!',
+    cs:
+      'Compare structure discipline cleanly: Stacks obey LIFO push/pop while Queues obey FIFO. In SQL, remember SELECT → FROM → WHERE (rows) → GROUP BY → HAVING (groups) → ORDER BY, and Primary Keys forbid NULL or duplicates!',
   },
 };

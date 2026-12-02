@@ -11,6 +11,20 @@ node_modules
 dist
 dist-ssr
 *.local
+.vite
+.vite-ssr-temp
+
+# Environment & secret files (never commit real secrets; keep .env.example tracked)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.crt
+*.secret
+*credentials*.json
+*serviceAccount*.json
 
 # Editor directories and files
 .vscode/*

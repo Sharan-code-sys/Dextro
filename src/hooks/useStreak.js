@@ -2,7 +2,7 @@ import { useGame } from '../context/useGame';
 import { getLocalDayKey } from '../utils/dates';
 
 export function useStreak() {
-  const { streak, streakHistory, streakProtected, lastActiveDayKey, dayOffset } =
+  const { streak, streakHistory, streakProtectedToday, lastActiveDayKey, dayOffset } =
     useGame();
   const todayKey = getLocalDayKey(dayOffset);
   const completedToday = lastActiveDayKey === todayKey;
@@ -11,7 +11,8 @@ export function useStreak() {
   return {
     streak,
     streakHistory,
-    streakProtected,
+    streakProtected: Boolean(streakProtectedToday),
+    streakProtectedToday: Boolean(streakProtectedToday),
     completedToday,
     streakAtRisk: !completedToday && streak > 0,
     nextMilestone,

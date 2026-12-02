@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
+  BookOpen,
   Bot,
   CheckCircle2,
   Dumbbell,
+  GraduationCap,
+  Layers,
   Lock,
   ShoppingBag,
   Sparkles,
@@ -17,6 +20,12 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useGame } from '../context/useGame';
 import { GRADE_BANDS, REWARD_TABLE } from '../data/levels';
+import {
+  ACHIEVER_STREAMS,
+  CLASS_GROUP_FILTERS,
+  SUBJECT_CATEGORIES,
+  SUBJECT_LIBRARY_MODULES,
+} from '../data/subjectModules';
 import { LEARNING_WORLDS } from '../data/worlds';
 import WorldArtBanner from '../components/journey/WorldArtBanner';
 import LessonNode from '../components/journey/LessonNode';
@@ -24,8 +33,31 @@ import JourneyAnimalBuddy from '../components/journey/JourneyAnimalBuddy';
 import GameButton from '../components/common/GameButton';
 import DexMascot from '../components/common/DexMascot';
 
-function JourneyPage() {
-  const { user } = useAuth();
+function inferNodeSubjectGroup(node) {
+  const s = String(node?.subjectGroup || node?.subject || '').toLowerCase();
+  if (s.includes('math')) return 'Mathematics';
+  if (s.includes('english') || s.includes('rhetoric')) return 'English';
+  if (s.includes('social') || s.includes('history') || s.includes('civic')) return 'Social Science';
+  if (s.includes('computer') || s.includes('python') || s.includes('sql')) return 'Computer Science';
+  if (s.includes('commerce') || s.includes('accountancy') || s.includes('economic')) {
+    return 'Commerce & Economics';
+  }
+  if (s.includes('humanit') || s.includes('polity')) return 'Humanities';
+  if (s.includes('science') || s.includes('physics') || s.includes('chem') || s.includes('bio')) {
+    return 'Science';
+  }
+  return 'Mathematics';
+}
+
+function getDefaultClassTier(classNum) {
+  const c = Number(classNum || 5);
+  if (c <= 4) return '1-4';
+  if (c <= 7) return '5-7';
+  if (c <= 10) return '8-10';
+  return '11-12';
+}
+
+function JourneyPageContent({ user }) {
   const {
     completedLessons,
     pausedLessons,
@@ -39,6 +71,23 @@ function JourneyPage() {
 
   const [selectedNode, setSelectedNode] = useState(null);
   const [lockedTip, setLockedTip] = useState('');
+  const [classTierFilter, setClassTierFilter] = useState(() =>
+    getDefaultClassTier(user?.classNum)
+  );
+  const [subjectFilter, setSubjectFilter] = useState('All');
+  const [streamFilter, setStreamFilter] = useState(user?.stream || 'all');
+  const [showAllLibrary, setShowAllLibrary] = useState(false);
+  const previewPanelRef = useRef(null);
+  const scrollTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current);
+        scrollTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const band = user?.band || 'foundation';
   const bandMeta = GRADE_BANDS[band] || GRADE_BANDS.foundation;
@@ -47,6 +96,76 @@ function JourneyPage() {
   const allNodesFlat = LEARNING_WORLDS.flatMap((w) => w.nodes);
   const globalNextNode =
     allNodesFlat.find((n) => !completedLessons[n.id]) || allNodesFlat[0];
+
+  const structuredTopicsCatalog = useMemo(() => {
+    const worldEntries = LEARNING_WORLDS.flatMap((world, wIdx) =>
+      world.nodes
+        .filter((n) => n.type === 'lesson')
+        .map((n, nIdx) => {
+          const prevNode = world.nodes[nIdx - 1];
+          const worldOpen = wIdx < worldsUnlockedCount || settings.unlockAllDemoWorlds;
+          const isUnlocked =
+            worldOpen &&
+            (nIdx === 0 || Boolean(prevNode && completedLessons[prevNode.id]) || settings.unlockAllDemoWorlds);
+          const tier =
+            world.number === 1
+              ? '5-7'
+              : world.number === 2
+                ? '5-7'
+                : world.band === 'explorer'
+                  ? '8-10'
+                  : '11-12';
+          return {
+            id: n.id,
+            title: n.title,
+            summary: n.summary,
+            subject: n.subject,
+            subjectGroup: inferNodeSubjectGroup(n),
+            chapter: `World ${world.number} · ${world.name}`,
+            topic: n.title,
+            classTier: tier,
+            classRange: world.band === 'foundation' ? 'Classes 5–7' : world.band === 'explorer' ? 'Classes 8–10' : 'Classes 11–12',
+            streams: world.band === 'achiever' ? ['science', 'commerce', 'all'] : ['all'],
+            duration: n.duration,
+            isUnlocked,
+            isSubjectLibrary: false,
+          };
+        })
+    );
+
+    const libraryEntries = SUBJECT_LIBRARY_MODULES.map((m) => ({
+      ...m,
+      isUnlocked: true,
+      isSubjectLibrary: true,
+    }));
+
+    return [...libraryEntries, ...worldEntries];
+  }, [completedLessons, settings.unlockAllDemoWorlds, worldsUnlockedCount]);
+
+  const filteredTopics = useMemo(() => {
+    return structuredTopicsCatalog.filter((item) => {
+      if (classTierFilter !== 'all' && item.classTier !== classTierFilter) {
+        if (!(classTierFilter === '1-4' && item.classRange === 'Classes 4–7')) {
+          return false;
+        }
+      }
+      if (subjectFilter !== 'All' && item.subjectGroup !== subjectFilter) {
+        return false;
+      }
+      if (
+        (classTierFilter === '11-12' || classTierFilter === 'all') &&
+        streamFilter !== 'all' &&
+        item.classTier === '11-12' &&
+        !item.streams?.includes(streamFilter) &&
+        !item.streams?.includes('all')
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [structuredTopicsCatalog, classTierFilter, subjectFilter, streamFilter]);
+
+  const visibleTopics = showAllLibrary ? filteredTopics : filteredTopics.slice(0, 6);
 
   const getNodeStatus = (worldIndex, nodeIndex, worldNodes) => {
     const node = worldNodes[nodeIndex];
@@ -81,6 +200,13 @@ function JourneyPage() {
       xpReward: reward.xp,
       coinReward: reward.coins,
     });
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = window.setTimeout(() => {
+        scrollTimerRef.current = null;
+        previewPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 40);
+    }
   };
 
   return (
@@ -140,11 +266,10 @@ function JourneyPage() {
               onClick={() =>
                 updateSettings({ unlockAllDemoWorlds: !settings.unlockAllDemoWorlds })
               }
-              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-heading text-xs font-bold transition ${
-                settings.unlockAllDemoWorlds
-                  ? 'border-teal-300 bg-teal-500 text-white'
-                  : 'border-indigo-300/40 bg-indigo-950/70 text-indigo-100 hover:bg-indigo-900'
-              }`}
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-heading text-xs font-bold transition ${settings.unlockAllDemoWorlds
+                ? 'border-teal-300 bg-teal-500 text-white'
+                : 'border-indigo-300/40 bg-indigo-950/70 text-indigo-100 hover:bg-indigo-900'
+                }`}
             >
               {settings.unlockAllDemoWorlds ? (
                 <>
@@ -167,16 +292,190 @@ function JourneyPage() {
             <a
               key={w.id}
               href={`#world-${w.id}`}
-              className={`rounded-full border px-3.5 py-1.5 font-heading text-xs font-bold transition ${
-                w.band === band
-                  ? 'border-yellow-300 bg-yellow-300 text-amber-950 shadow'
-                  : 'border-indigo-300/30 bg-indigo-950/70 text-indigo-100 hover:bg-indigo-900'
-              }`}
+              className={`rounded-full border px-3.5 py-1.5 font-heading text-xs font-bold transition ${w.band === band
+                ? 'border-yellow-300 bg-yellow-300 text-amber-950 shadow'
+                : 'border-indigo-300/30 bg-indigo-950/70 text-indigo-100 hover:bg-indigo-900'
+                }`}
             >
               W{w.number}: {w.name} {w.band === band ? '★' : ''}
             </a>
           ))}
         </div>
+
+        {/* Multi-Subject Class -> Subject -> Chapter -> Topic Explorer */}
+        <section
+          aria-label="K-12 Multi-Subject Curriculum Explorer"
+          className="dx-glass-dark rounded-[28px] border border-cyan-300/30 p-5 sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/20 px-3 py-0.5 font-heading text-[11px] font-extrabold uppercase tracking-wider text-cyan-200">
+                <BookOpen className="h-3.5 w-3.5 text-yellow-300" />
+                Subject &amp; Chapter Explorer (Classes 1–12)
+              </span>
+              <h2 className="mt-1 font-heading text-xl font-extrabold text-white">
+                Browse by Class, Subject &amp; Chapter
+              </h2>
+            </div>
+            <span className="dx-tabular rounded-full border border-indigo-300/30 bg-indigo-950/70 px-3 py-1 font-heading text-xs font-bold text-indigo-100">
+              {filteredTopics.length} Topics Available
+            </span>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {/* Class Tier Selector */}
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter topics by class range">
+              <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase text-indigo-200">
+                <GraduationCap className="h-3.5 w-3.5 text-yellow-300" />
+                Class:
+              </span>
+              {CLASS_GROUP_FILTERS.map((cg) => (
+                <button
+                  key={cg.id}
+                  type="button"
+                  onClick={() => setClassTierFilter(cg.id)}
+                  aria-pressed={classTierFilter === cg.id}
+                  className={`rounded-full px-3 py-1 font-heading text-xs font-bold transition ${classTierFilter === cg.id
+                    ? 'bg-yellow-300 text-amber-950 shadow'
+                    : 'border border-indigo-300/30 bg-indigo-950/70 text-indigo-100 hover:bg-indigo-800'
+                    }`}
+                >
+                  {cg.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Subject Pills */}
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter topics by subject">
+              <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase text-indigo-200">
+                <Layers className="h-3.5 w-3.5 text-cyan-300" />
+                Subject:
+              </span>
+              {SUBJECT_CATEGORIES.map((subj) => (
+                <button
+                  key={subj}
+                  type="button"
+                  onClick={() => setSubjectFilter(subj)}
+                  aria-pressed={subjectFilter === subj}
+                  className={`rounded-full px-3 py-1 font-heading text-xs font-bold transition ${subjectFilter === subj
+                    ? 'bg-teal-400 text-teal-950 shadow'
+                    : 'border border-indigo-300/30 bg-indigo-950/70 text-indigo-100 hover:bg-indigo-800'
+                    }`}
+                >
+                  {subj}
+                </button>
+              ))}
+            </div>
+
+            {/* Classes 11–12 Stream Selector */}
+            {(classTierFilter === '11-12' || classTierFilter === 'all') && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter senior secondary stream">
+                <span className="mr-1 text-[11px] font-bold uppercase text-pink-200">
+                  Class 11–12 Stream:
+                </span>
+                {ACHIEVER_STREAMS.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setStreamFilter(st.id)}
+                    aria-pressed={streamFilter === st.id}
+                    className={`rounded-full px-3 py-1 font-heading text-xs font-bold transition ${streamFilter === st.id
+                      ? 'bg-pink-400 text-white shadow'
+                      : 'border border-indigo-300/30 bg-indigo-950/70 text-indigo-100 hover:bg-indigo-800'
+                      }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {visibleTopics.length === 0 ? (
+            <div className="mt-4 rounded-2xl border border-indigo-300/30 bg-indigo-950/60 p-4 text-center text-xs text-indigo-100">
+              No lessons matched that exact combination. Try clicking{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setClassTierFilter('all');
+                  setSubjectFilter('All');
+                  setStreamFilter('all');
+                }}
+                className="font-bold text-yellow-300 underline"
+              >
+                Show All Classes &amp; Subjects
+              </button>
+              !
+            </div>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {visibleTopics.map((item) => {
+                const record = completedLessons[item.id];
+                return (
+                  <article
+                    key={item.id}
+                    className="flex flex-col justify-between rounded-2xl border border-indigo-300/30 bg-indigo-950/75 p-4"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="rounded-full bg-indigo-500/40 px-2.5 py-0.5 font-heading text-[11px] font-bold text-cyan-200">
+                          {item.subject}
+                        </span>
+                        <span className="text-[11px] font-semibold text-amber-200">
+                          {item.classRange}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-[11px] font-semibold text-indigo-200">
+                        {item.chapter}
+                        {item.topic && item.topic !== item.title ? ` → ${item.topic}` : ''}
+                      </p>
+                      <h3 className="mt-0.5 font-heading text-sm font-extrabold text-white">
+                        {item.title}
+                      </h3>
+                      <p className="mt-1 line-clamp-2 text-xs text-indigo-200">
+                        {item.summary}
+                      </p>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-indigo-400/20 pt-3">
+                      <span className="text-[11px] font-bold text-yellow-300">
+                        {record ? `Cleared · ${record.stars}/3 ★` : item.duration}
+                      </span>
+                      {item.isUnlocked ? (
+                        <Link
+                          to={`/lesson/${item.id}`}
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-yellow-300 px-3 py-1 font-heading text-xs font-extrabold text-amber-950 hover:bg-yellow-200"
+                        >
+                          {record ? 'Replay' : 'Open Topic'}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-300">
+                          <Lock className="h-3 w-3" />
+                          Previous Node
+                        </span>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {filteredTopics.length > 6 && (
+            <div className="mt-3 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setShowAllLibrary((v) => !v)}
+                className="rounded-full border border-cyan-300/40 bg-indigo-950/75 px-4 py-1.5 font-heading text-xs font-bold text-cyan-200 hover:bg-indigo-900"
+              >
+                {showAllLibrary
+                  ? 'Show Fewer Topics'
+                  : `View All ${filteredTopics.length} Matching Topics`}
+              </button>
+            </div>
+          )}
+        </section>
 
         {/* Friendly Locked-Node Tip */}
         <AnimatePresence>
@@ -246,7 +545,14 @@ function JourneyPage() {
                         World Bonus: +{world.completionReward.xp} XP · {world.completionReward.badgeTitle}
                       </span>
                     </div>
-                    <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-indigo-950">
+                    <div
+                      role="progressbar"
+                      aria-label={`World ${world.number} progress`}
+                      aria-valuenow={worldPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-indigo-950"
+                    >
                       <div
                         style={{ width: `${worldPct}%` }}
                         className={`h-full rounded-full bg-gradient-to-r ${world.themeGradient} transition-all duration-500`}
@@ -331,7 +637,7 @@ function JourneyPage() {
           </div>
 
           {/* Right Sticky Node Intro Panel */}
-          <aside className="lg:col-span-4">
+          <aside ref={previewPanelRef} className="lg:col-span-4">
             <div className="sticky top-24 space-y-5">
               {selectedNode ? (
                 <motion.div
@@ -444,6 +750,16 @@ function JourneyPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function JourneyPage() {
+  const { user } = useAuth();
+  return (
+    <JourneyPageContent
+      key={`${user?.id || 'guest'}:${user?.classNum || 5}:${user?.stream || 'all'}`}
+      user={user}
+    />
   );
 }
 

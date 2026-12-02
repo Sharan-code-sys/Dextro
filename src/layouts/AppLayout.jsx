@@ -114,11 +114,12 @@ function getRouteTheme(pathname) {
   };
 }
 
-function AppLayout() {
+function AppLayout({ onOpenAskDex }) {
   const [collapsed, setCollapsed] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
   const shellRef = useRef(null);
   const avatarMenuRef = useRef(null);
+  const avatarBtnRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -139,6 +140,9 @@ function AppLayout() {
     const handleEscape = (event) => {
       if (event.key === 'Escape') {
         setAvatarMenuOpen(false);
+        if (typeof avatarBtnRef.current?.focus === 'function') {
+          avatarBtnRef.current.focus();
+        }
       }
     };
 
@@ -213,22 +217,21 @@ function AppLayout() {
             }`}
         >
           <div className="flex items-center gap-3">
-            <h2
+            <p
               className={`font-heading text-lg font-extrabold ${isPlixieSpaceRoute ? 'text-white' : 'text-indigo-950'
                 }`}
             >
               {pageTitle}
-            </h2>
+            </p>
             <span
-              className={`rounded-full px-3 py-1 font-heading text-[11px] font-extrabold ${
-                isPlixieSpaceRoute
+              className={`rounded-full px-3 py-1 font-heading text-[11px] font-extrabold ${isPlixieSpaceRoute
                   ? 'border border-yellow-300/40 bg-white/15 text-yellow-200'
                   : user?.band === 'foundation'
                     ? 'border border-amber-300 bg-amber-100 text-amber-950'
                     : user?.band === 'explorer'
                       ? 'border border-teal-200 bg-teal-50 text-teal-800'
                       : 'border border-indigo-200 bg-indigo-50 text-indigo-800'
-              }`}
+                }`}
             >
               {user?.gradeLabel || 'Class 5 · Foundation'}
             </span>
@@ -257,6 +260,21 @@ function AppLayout() {
               )}
             </NavLink>
 
+            {typeof onOpenAskDex === 'function' && (
+              <button
+                type="button"
+                onClick={onOpenAskDex}
+                aria-label="Open Quick Ask Dex Drawer"
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 py-1.5 font-heading text-xs font-extrabold transition ${isPlixieSpaceRoute
+                    ? 'border-cyan-300/40 bg-white/15 text-cyan-100 hover:bg-white/25'
+                    : 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'
+                  }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Ask Dex
+              </button>
+            )}
+
             <NavLink
               to="/ai-tutor"
               className="dx-3d-btn dx-btn-sheen relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border-b-2 border-teal-800 bg-gradient-to-r from-teal-500 via-cyan-500 to-indigo-500 px-3.5 py-1.5 font-heading text-xs font-extrabold text-white shadow-md hover:brightness-105"
@@ -268,9 +286,11 @@ function AppLayout() {
             {/* Avatar Dropdown */}
             <div ref={avatarMenuRef} className="relative">
               <button
+                ref={avatarBtnRef}
                 type="button"
                 onClick={() => setAvatarMenuOpen((p) => !p)}
                 aria-expanded={avatarMenuOpen}
+                aria-haspopup="menu"
                 aria-label="Account menu"
                 className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br ${equipped?.skin || 'from-indigo-600 to-purple-600'
                   } font-heading text-xs font-extrabold text-white shadow ${equipped?.frame || ''}`}
@@ -279,9 +299,14 @@ function AppLayout() {
               </button>
 
               {avatarMenuOpen && (
-                <div className="absolute right-0 mt-2 w-48 rounded-2xl border border-indigo-100 bg-white p-2 text-indigo-950 shadow-xl">
+                <div
+                  role="menu"
+                  aria-label="Account actions"
+                  className="absolute right-0 mt-2 w-48 rounded-2xl border border-indigo-100 bg-white p-2 text-indigo-950 shadow-xl"
+                >
                   <NavLink
                     to="/profile"
+                    role="menuitem"
                     onClick={() => setAvatarMenuOpen(false)}
                     className="block rounded-xl px-3 py-2 font-heading text-xs font-bold hover:bg-indigo-50"
                   >
@@ -289,6 +314,7 @@ function AppLayout() {
                   </NavLink>
                   <NavLink
                     to="/settings"
+                    role="menuitem"
                     onClick={() => setAvatarMenuOpen(false)}
                     className="block rounded-xl px-3 py-2 font-heading text-xs font-bold hover:bg-indigo-50"
                   >
@@ -296,6 +322,7 @@ function AppLayout() {
                   </NavLink>
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => {
                       setAvatarMenuOpen(false);
                       logout();

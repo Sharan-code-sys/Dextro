@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Award, Sparkles, X } from 'lucide-react';
 import { GameContext } from '../../context/useGame';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { playSoundEffect } from '../../utils/soundEffects';
 import ConfettiBurst from './ConfettiBurst';
 import DexMascot from './DexMascot';
@@ -11,6 +12,13 @@ function LevelUpModal({ event, onClose, soundEnabled }) {
   const gameCtx = useContext(GameContext);
   const resolvedSoundEnabled = Boolean(soundEnabled ?? gameCtx?.settings?.soundEnabled);
   const playedKeyRef = useRef(null);
+  const closeBtnRef = useRef(null);
+
+  useDialogA11y({
+    isOpen: Boolean(event),
+    onClose,
+    focusRef: closeBtnRef,
+  });
   const levelNumber = event?.newLevel ?? 1;
   const levelTitle = event?.levelTitle || 'Unlocked';
   const stageName = event?.stageName || 'Adventure Stage';
@@ -40,6 +48,9 @@ function LevelUpModal({ event, onClose, soundEnabled }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="dx-levelup-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose?.();
+          }}
         >
           <motion.div
             initial={{ scale: 0.82, y: 24, opacity: 0 }}
@@ -50,6 +61,7 @@ function LevelUpModal({ event, onClose, soundEnabled }) {
           >
             <ConfettiBurst active />
             <button
+              ref={closeBtnRef}
               type="button"
               onClick={onClose}
               aria-label="Close level up celebration"

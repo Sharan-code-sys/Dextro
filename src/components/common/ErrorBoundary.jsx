@@ -5,11 +5,19 @@ import { clearAllDextroStorage } from '../../utils/storage';
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null, copied: false };
+    this.state = { hasError: false, error: null, copyStatus: 'idle' };
+    this.copyTimer = null;
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, error, copied: false };
+    return { hasError: true, error, copyStatus: 'idle' };
+  }
+
+  componentWillUnmount() {
+    if (this.copyTimer !== null) {
+      window.clearTimeout(this.copyTimer);
+      this.copyTimer = null;
+    }
   }
 
   componentDidCatch(error, info) {
@@ -27,17 +35,26 @@ class ErrorBoundary extends Component {
     window.location.assign('/login');
   };
 
-  handleCopyError = () => {
+  handleCopyError = async () => {
     const message = this.state.error?.message || 'Unknown error';
     const stack = this.state.error?.stack || '';
     const fullText = stack ? `${message}\n\n${stack}` : message;
-    try {
-      navigator.clipboard?.writeText(fullText);
-    } catch {
-      // Ignore clipboard permission denials
+    if (this.copyTimer !== null) {
+      window.clearTimeout(this.copyTimer);
     }
-    this.setState({ copied: true });
-    window.setTimeout(() => this.setState({ copied: false }), 2200);
+    try {
+      if (!navigator?.clipboard?.writeText) {
+        throw new Error('Clipboard unavailable');
+      }
+      await navigator.clipboard.writeText(fullText);
+      this.setState({ copyStatus: 'copied' });
+    } catch {
+      this.setState({ copyStatus: 'error' });
+    }
+    this.copyTimer = window.setTimeout(() => {
+      this.copyTimer = null;
+      this.setState({ copyStatus: 'idle' });
+    }, 2200);
   };
 
   render() {
@@ -84,8 +101,16 @@ class ErrorBoundary extends Component {
                 onClick={this.handleCopyError}
                 className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-rose-300 bg-white px-3 py-1 font-heading text-[11px] font-bold text-rose-900 hover:bg-rose-100"
               >
-                {this.state.copied ? <Check className="h-3.5 w-3.5 text-teal-600" /> : <Copy className="h-3.5 w-3.5" />}
-                {this.state.copied ? 'Copied!' : 'Copy error'}
+                {this.state.copyStatus === 'copied' ? (
+                  <Check className="h-3.5 w-3.5 text-teal-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                {this.state.copyStatus === 'copied'
+                  ? 'Copied!'
+                  : this.state.copyStatus === 'error'
+                    ? 'Copy blocked'
+                    : 'Copy error'}
               </button>
             </div>
             <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words font-mono text-xs font-semibold leading-relaxed text-rose-950">

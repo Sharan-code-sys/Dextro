@@ -61,29 +61,41 @@ function Navbar({ onNavigateSection, onOpenModal }) {
         </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
-          {isAuthenticated && (
-            <Link
-              to="/dashboard"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3.5 py-1.5 font-heading text-xs font-bold text-teal-800 transition hover:bg-teal-100"
-            >
-              <LayoutDashboard className="h-3.5 w-3.5 text-teal-600" />
-              Dashboard
-            </Link>
+          {isAuthenticated ? (
+            <>
+              <Link
+                to="/login"
+                className="rounded-full px-3.5 py-2 font-heading text-xs font-bold text-indigo-800 transition hover:bg-indigo-50"
+              >
+                Switch Account
+              </Link>
+              <GameButton
+                variant="primary"
+                size="sm"
+                onClick={() => navigate('/dashboard')}
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" />
+                Open Dashboard
+              </GameButton>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="rounded-full px-3.5 py-2 font-heading text-sm font-bold text-indigo-900 transition hover:bg-indigo-50"
+              >
+                Log in
+              </Link>
+              <GameButton
+                variant="primary"
+                size="sm"
+                onClick={() => navigate('/signup')}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Sign Up Free
+              </GameButton>
+            </>
           )}
-          <Link
-            to="/login"
-            className="rounded-full px-3.5 py-2 font-heading text-sm font-bold text-indigo-900 transition hover:bg-indigo-50"
-          >
-            Log in
-          </Link>
-          <GameButton
-            variant="primary"
-            size="sm"
-            onClick={() => navigate('/signup')}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Sign Up Free
-          </GameButton>
         </div>
 
         <button
@@ -128,26 +140,53 @@ function Navbar({ onNavigateSection, onOpenModal }) {
               </Link>
             </nav>
             <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <GameButton
-                variant="outline"
-                size="md"
-                onClick={() => {
-                  setMobileOpen(false);
-                  navigate('/login');
-                }}
-              >
-                Log in
-              </GameButton>
-              <GameButton
-                variant="primary"
-                size="md"
-                onClick={() => {
-                  setMobileOpen(false);
-                  navigate('/signup');
-                }}
-              >
-                Sign Up Free
-              </GameButton>
+              {isAuthenticated ? (
+                <>
+                  <GameButton
+                    variant="outline"
+                    size="md"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      navigate('/login');
+                    }}
+                  >
+                    Switch Account
+                  </GameButton>
+                  <GameButton
+                    variant="primary"
+                    size="md"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      navigate('/dashboard');
+                    }}
+                  >
+                    Open Dashboard
+                  </GameButton>
+                </>
+              ) : (
+                <>
+                  <GameButton
+                    variant="outline"
+                    size="md"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      navigate('/login');
+                    }}
+                  >
+                    Log in
+                  </GameButton>
+                  <GameButton
+                    variant="primary"
+                    size="md"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      navigate('/signup');
+                    }}
+                  >
+                    Sign Up Free
+                  </GameButton>
+                </>
+              )}
             </div>
           </motion.div>
         )}

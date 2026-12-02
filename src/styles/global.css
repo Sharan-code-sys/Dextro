@@ -48,8 +48,16 @@
   }
 
   :focus-visible {
-    outline: 3px solid rgba(250, 204, 21, 0.9);
+    outline: 3px solid #4f46e5;
     outline-offset: 2px;
+  }
+
+  [data-theme='dark'] :focus-visible,
+  .dx-space-canvas :focus-visible,
+  .dx-bg-journey :focus-visible,
+  .dx-bg-lesson :focus-visible,
+  .dx-bg-practice :focus-visible {
+    outline-color: #fde047;
   }
 }
 
@@ -114,12 +122,10 @@
   position: absolute;
   inset: 0;
   width: 45%;
-  background: linear-gradient(
-    115deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.34) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(115deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.34) 50%,
+      transparent 100%);
   transform: translateX(-160%) skewX(-18deg);
   pointer-events: none;
   transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -169,10 +175,12 @@
 
 /* Active Quest Node Halo Pulse */
 @keyframes dxNodeHalo {
+
   0%,
   100% {
     box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55), 0 12px 28px -6px rgba(245, 158, 11, 0.45);
   }
+
   50% {
     box-shadow: 0 0 0 10px rgba(250, 204, 21, 0), 0 16px 32px -4px rgba(245, 158, 11, 0.65);
   }
@@ -205,14 +213,14 @@
   color: #e2e8f0 !important;
 }
 
-[data-theme='dark'] .dx-app-shell #app-main > div > div > section:not(.bg-white):not(.dx-surface-card) > :is(h1, h2, h3).text-indigo-950,
-[data-theme='dark'] .dx-app-shell #app-main > div > div > section:not(.bg-white):not(.dx-surface-card) > div > :is(h1, h2, h3).text-indigo-950,
-[data-theme='dark'] .dx-app-shell #app-main > div > div > div > section:not(.bg-white):not(.dx-surface-card) > :is(h1, h2, h3).text-indigo-950,
-[data-theme='dark'] .dx-app-shell #app-main > div > div > div > section:not(.bg-white):not(.dx-surface-card) > div > :is(h1, h2, h3).text-indigo-950 {
+[data-theme='dark'] .dx-app-shell #app-main>div>div>section:not(.bg-white):not(.dx-surface-card)> :is(h1, h2, h3).text-indigo-950,
+[data-theme='dark'] .dx-app-shell #app-main>div>div>section:not(.bg-white):not(.dx-surface-card)>div> :is(h1, h2, h3).text-indigo-950,
+[data-theme='dark'] .dx-app-shell #app-main>div>div>div>section:not(.bg-white):not(.dx-surface-card)> :is(h1, h2, h3).text-indigo-950,
+[data-theme='dark'] .dx-app-shell #app-main>div>div>div>section:not(.bg-white):not(.dx-surface-card)>div> :is(h1, h2, h3).text-indigo-950 {
   color: #f8fafc;
 }
 
-[data-theme='dark'] .dx-app-shell #app-main > div > div > section:not(.bg-white):not(.dx-surface-card) > div > :is(p, span).text-slate-600 {
+[data-theme='dark'] .dx-app-shell #app-main>div>div>section:not(.bg-white):not(.dx-surface-card)>div> :is(p, span).text-slate-600 {
   color: #cbd5e1;
 }
 
@@ -286,8 +294,7 @@
 }
 
 /* Preserve dark high-contrast ink on explicitly light inner banners, badges, inputs, and buttons */
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -300,13 +307,11 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-):not(.text-white) {
+  .bg-purple-50, .bg-purple-100):not(.text-white) {
   color: #14194a;
 }
 
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -319,13 +324,11 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-) :is(h1, h2, h3, h4, strong) {
+  .bg-purple-50, .bg-purple-100) :is(h1, h2, h3, h4, strong) {
   color: #14194a;
 }
 
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -338,10 +341,8 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-):is(.text-indigo-950, .text-indigo-900, .text-slate-900, .text-slate-800, .text-amber-950, .text-amber-900, .text-teal-950, .text-teal-900, .text-rose-950, .text-rose-900, .text-sky-900, .text-purple-950, .text-purple-900, .text-orange-950, .text-orange-900, .text-cyan-900, .text-emerald-900, .text-lime-900, .text-pink-900),
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+  .bg-purple-50, .bg-purple-100):is(.text-indigo-950, .text-indigo-900, .text-slate-900, .text-slate-800, .text-amber-950, .text-amber-900, .text-teal-950, .text-teal-900, .text-rose-950, .text-rose-900, .text-sky-900, .text-purple-950, .text-purple-900, .text-orange-950, .text-orange-900, .text-cyan-900, .text-emerald-900, .text-lime-900, .text-pink-900),
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -354,13 +355,11 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-) :is(.text-indigo-950, .text-indigo-900, .text-slate-900, .text-slate-800, .text-amber-950, .text-amber-900, .text-teal-950, .text-teal-900, .text-rose-950, .text-rose-900, .text-sky-900, .text-purple-950, .text-purple-900, .text-orange-950, .text-orange-900, .text-cyan-900, .text-emerald-900, .text-lime-900, .text-pink-900) {
+  .bg-purple-50, .bg-purple-100) :is(.text-indigo-950, .text-indigo-900, .text-slate-900, .text-slate-800, .text-amber-950, .text-amber-900, .text-teal-950, .text-teal-900, .text-rose-950, .text-rose-900, .text-sky-900, .text-purple-950, .text-purple-900, .text-orange-950, .text-orange-900, .text-cyan-900, .text-emerald-900, .text-lime-900, .text-pink-900) {
   color: #14194a;
 }
 
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -373,10 +372,8 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-):is(.text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400),
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+  .bg-purple-50, .bg-purple-100):is(.text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400),
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -389,13 +386,11 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-) :is(.text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400) {
+  .bg-purple-50, .bg-purple-100) :is(.text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400) {
   color: #475569;
 }
 
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -408,10 +403,8 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-):is(.text-indigo-800, .text-indigo-700, .text-indigo-600, .text-indigo-500),
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+  .bg-purple-50, .bg-purple-100):is(.text-indigo-800, .text-indigo-700, .text-indigo-600, .text-indigo-500),
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -424,13 +417,11 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-) :is(.text-indigo-800, .text-indigo-700, .text-indigo-600, .text-indigo-500) {
+  .bg-purple-50, .bg-purple-100) :is(.text-indigo-800, .text-indigo-700, .text-indigo-600, .text-indigo-500) {
   color: #3730a3;
 }
 
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -443,10 +434,8 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-):is(.text-teal-800, .text-teal-700, .text-teal-600, .text-emerald-700),
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+  .bg-purple-50, .bg-purple-100):is(.text-teal-800, .text-teal-700, .text-teal-600, .text-emerald-700),
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -459,13 +448,11 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-) :is(.text-teal-800, .text-teal-700, .text-teal-600, .text-emerald-700) {
+  .bg-purple-50, .bg-purple-100) :is(.text-teal-800, .text-teal-700, .text-teal-600, .text-emerald-700) {
   color: #115e59;
 }
 
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -478,10 +465,8 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-):is(.text-amber-800, .text-amber-700, .text-amber-600, .text-orange-800, .text-orange-700, .text-orange-600, .text-orange-500),
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+  .bg-purple-50, .bg-purple-100):is(.text-amber-800, .text-amber-700, .text-amber-600, .text-orange-800, .text-orange-700, .text-orange-600, .text-orange-500),
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -494,13 +479,11 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-) :is(.text-amber-800, .text-amber-700, .text-amber-600, .text-orange-800, .text-orange-700, .text-orange-600, .text-orange-500) {
+  .bg-purple-50, .bg-purple-100) :is(.text-amber-800, .text-amber-700, .text-amber-600, .text-orange-800, .text-orange-700, .text-orange-600, .text-orange-500) {
   color: #92400e;
 }
 
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -513,10 +496,8 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-):is(.text-purple-800, .text-purple-700, .text-purple-600),
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+  .bg-purple-50, .bg-purple-100):is(.text-purple-800, .text-purple-700, .text-purple-600),
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -529,13 +510,11 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-) :is(.text-purple-800, .text-purple-700, .text-purple-600) {
+  .bg-purple-50, .bg-purple-100) :is(.text-purple-800, .text-purple-700, .text-purple-600) {
   color: #6b21a8;
 }
 
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -548,10 +527,8 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-):is(.text-rose-800, .text-rose-700, .text-rose-600, .text-rose-500),
-[data-theme='dark'] .dx-surface-card :is(
-  .bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
+  .bg-purple-50, .bg-purple-100):is(.text-rose-800, .text-rose-700, .text-rose-600, .text-rose-500),
+[data-theme='dark'] .dx-surface-card :is(.bg-white, .bg-white\/55, .bg-white\/75, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95,
   .bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/75, .bg-slate-50\/80, .bg-slate-50\/90,
   .bg-slate-100, .bg-slate-100\/80, .bg-slate-200, .bg-slate-300,
   .bg-indigo-50, .bg-indigo-50\/40, .bg-indigo-50\/50, .bg-indigo-50\/60, .bg-indigo-50\/70, .bg-indigo-50\/80,
@@ -564,8 +541,7 @@
   .bg-emerald-50, .bg-emerald-100,
   .bg-sky-50, .bg-sky-100, .bg-sky-200,
   .bg-cyan-100, .bg-lime-100, .bg-pink-100,
-  .bg-purple-50, .bg-purple-100
-) :is(.text-rose-800, .text-rose-700, .text-rose-600, .text-rose-500) {
+  .bg-purple-50, .bg-purple-100) :is(.text-rose-800, .text-rose-700, .text-rose-600, .text-rose-500) {
   color: #be123c;
 }
 
@@ -600,8 +576,24 @@
   color: #ffffff;
 }
 
+[data-theme='dark'] .dx-mobile-bottomnav {
+  background-color: rgba(22, 27, 64, 0.96) !important;
+  border-color: #2e376f !important;
+}
+
+[data-theme='dark'] .dx-mobile-bottomnav a,
+[data-theme='dark'] .dx-mobile-bottomnav button {
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .dx-mobile-bottomnav a.bg-indigo-50 {
+  background-color: #312e81;
+  color: #ffffff;
+}
+
 .dx-high-contrast {
-  filter: contrast(1.12);
+  --dx-text-body: #0f172a;
+  --dx-text-muted: #1e293b;
 }
 
 .dx-high-contrast .dx-surface-card {
@@ -609,13 +601,19 @@
   border-color: #1e2970 !important;
 }
 
+[data-theme='dark'] .dx-high-contrast .dx-surface-card {
+  border-color: #fde047 !important;
+}
+
 /* Subtle GPU animations */
 @keyframes dxPulseGlow {
+
   0%,
   100% {
     transform: scale(1);
     opacity: 0.92;
   }
+
   50% {
     transform: scale(1.07);
     opacity: 1;
@@ -630,9 +628,11 @@
   0% {
     transform: translateY(0px);
   }
+
   50% {
     transform: translateY(-10px);
   }
+
   100% {
     transform: translateY(0px);
   }
@@ -647,12 +647,15 @@
     transform: translateY(-16px) rotate(0deg);
     opacity: 0;
   }
+
   20% {
     opacity: 1;
   }
+
   80% {
     opacity: 1;
   }
+
   100% {
     transform: translateY(28px) rotate(24deg);
     opacity: 0;
@@ -677,11 +680,9 @@
   position: fixed;
   inset: 0;
   z-index: 0;
-  background: radial-gradient(
-    520px circle at var(--dx-mx) var(--dx-my),
-    var(--dx-spot-color, rgba(99, 102, 241, 0.14)),
-    transparent 70%
-  );
+  background: radial-gradient(520px circle at var(--dx-mx) var(--dx-my),
+      var(--dx-spot-color, rgba(99, 102, 241, 0.14)),
+      transparent 70%);
   transition: opacity 250ms ease;
 }
 

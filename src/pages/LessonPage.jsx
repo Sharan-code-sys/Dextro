@@ -6,7 +6,9 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  BookOpen,
   CheckCircle2,
+  Compass,
   HeartHandshake,
   Pause,
   Quote,
@@ -14,6 +16,7 @@ import {
   Sparkles,
   Star,
   Volume2,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useGame } from '../context/useGame';
@@ -38,6 +41,31 @@ const KIND_LABELS = {
   match: 'Match the Following',
 };
 
+function getShuffledRightOptions(question) {
+  const pairs = question?.pairs || [];
+  const originals = pairs.map((p) => p.right);
+  if (originals.length <= 1) return originals;
+
+  const seed = String(question?.id || originals.join('|'));
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+
+  const copy = [...originals];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    hash = (Math.imul(hash, 1664525) + 1013904223) >>> 0;
+    const j = hash % (i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+
+  if (copy.every((val, idx) => val === originals[idx])) {
+    return [...copy.slice(1), copy[0]];
+  }
+  return copy;
+}
+
 function QuestionInteractiveBody({
   question,
   status,
@@ -53,6 +81,7 @@ function QuestionInteractiveBody({
   onCheckBlank,
   onCheckOrder,
   onPairMatch,
+  onUnpairMatch,
   onCheckMatch,
 }) {
   if (
@@ -204,7 +233,7 @@ function QuestionInteractiveBody({
 
   if (question.kind === 'match') {
     const pairs = question.pairs || [];
-    const rightOptions = pairs.map((p) => p.right);
+    const rightOptions = getShuffledRightOptions(question);
 
     return (
       <div className="mt-5 space-y-4">
@@ -217,25 +246,36 @@ function QuestionInteractiveBody({
               const isSelected = activeLeftMatch === p.left;
               const linkedRight = matchPairs[p.left];
               return (
-                <button
-                  key={p.left}
-                  type="button"
-                  disabled={status === 'correct'}
-                  onClick={() => setActiveLeftMatch(p.left)}
-                  className={`flex min-h-[52px] w-full flex-col items-start justify-center rounded-2xl border-2 px-4 py-2 text-left text-sm font-bold transition ${isSelected
-                    ? 'border-yellow-300 bg-white text-indigo-950'
-                    : linkedRight
-                      ? 'border-teal-300 bg-teal-900/50 text-white'
-                      : 'border-indigo-300/35 bg-[#252866]/85 text-white hover:border-yellow-300'
-                    }`}
-                >
-                  <span>{p.left}</span>
-                  {linkedRight && (
-                    <span className="text-[11px] font-semibold text-yellow-300">
-                      → {linkedRight}
-                    </span>
+                <div key={p.left} className="flex items-stretch gap-1.5">
+                  <button
+                    type="button"
+                    disabled={status === 'correct'}
+                    onClick={() => setActiveLeftMatch(p.left)}
+                    className={`flex min-h-[52px] flex-1 flex-col items-start justify-center rounded-2xl border-2 px-4 py-2 text-left text-sm font-bold transition ${isSelected
+                      ? 'border-yellow-300 bg-white text-indigo-950'
+                      : linkedRight
+                        ? 'border-teal-300 bg-teal-900/50 text-white'
+                        : 'border-indigo-300/35 bg-[#252866]/85 text-white hover:border-yellow-300'
+                      }`}
+                  >
+                    <span>{p.left}</span>
+                    {linkedRight && (
+                      <span className="text-[11px] font-semibold text-yellow-300">
+                        → {linkedRight}
+                      </span>
+                    )}
+                  </button>
+                  {linkedRight && status !== 'correct' && (
+                    <button
+                      type="button"
+                      onClick={() => onUnpairMatch(p.left)}
+                      aria-label={`Clear match for ${p.left}`}
+                      className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-indigo-300/35 bg-indigo-950/80 px-2.5 text-indigo-200 hover:bg-rose-500/80 hover:text-white"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   )}
-                </button>
+                </div>
               );
             })}
           </div>
@@ -306,8 +346,11 @@ function LessonSession({ lesson }) {
 
   const [status, setStatus] = useState('idle'); // 'idle' | 'correct' | 'wrong'
   const [correctOnFirstTry, setCorrectOnFirstTry] = useState(paused?.correctCount || 0);
-  const [firstTryCombo, setFirstTryCombo] = useState(0);
-  const [hadMistakeOnCurrent, setHadMistakeOnCurrent] = useState(false);
+  const [firstTryCombo, setFirstTryCombo] = useState(paused?.firstTryCombo || 0);
+  const [hadMistakeOnCurrent, setHadMistakeOnCurrent] = useState(
+    Boolean(paused?.hadMistakeOnCurrent)
+  );
+  const [showConceptNotes, setShowConceptNotes] = useState(initialIndex === 0);
   const [completionSummary, setCompletionSummary] = useState(null);
   const submittingRef = useRef(false);
   const startedAtRef = useRef(null);
@@ -315,6 +358,11 @@ function LessonSession({ lesson }) {
   useEffect(() => {
     submittingRef.current = false;
     startedAtRef.current = Date.now();
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
   }, [lesson.id]);
 
   const band = user?.band || 'foundation';
@@ -389,6 +437,14 @@ function LessonSession({ lesson }) {
     setActiveLeftMatch(null);
   };
 
+  const handleUnpairMatch = (leftKey) => {
+    setMatchPairs((prev) => {
+      const next = { ...prev };
+      delete next[leftKey];
+      return next;
+    });
+  };
+
   const handleCheckMatch = () => {
     if (status === 'correct') return;
     const expected = currentQuestion.pairs || [];
@@ -402,10 +458,19 @@ function LessonSession({ lesson }) {
     }
   };
 
+  const cancelSpeech = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
   const handlePauseAndExit = () => {
+    cancelSpeech();
     savePausedLesson(lesson.id, {
       questionIndex,
       correctCount: correctOnFirstTry,
+      firstTryCombo,
+      hadMistakeOnCurrent,
     });
     navigate('/journey');
   };
@@ -420,6 +485,7 @@ function LessonSession({ lesson }) {
 
   const handleNext = () => {
     if (submittingRef.current || completionSummary) return;
+    cancelSpeech();
 
     if (questionIndex + 1 < lesson.questions.length) {
       const nextQ = lesson.questions[questionIndex + 1];
@@ -433,13 +499,14 @@ function LessonSession({ lesson }) {
       (correctOnFirstTry / lesson.questions.length) * 100
     );
     const prevRecord = completedLessons[lesson.id];
+    const isWorldBoss = lesson.step === 9 && !lesson.isSubjectLibrary;
     const outcome = computeLessonOutcome({
       nodeType: lesson.type,
       accuracy,
       previousRecord: prevRecord,
       correctCount: correctOnFirstTry,
       streak,
-      isWorldFinal: lesson.step === 9,
+      isWorldFinal: isWorldBoss,
     });
     const coinCalc = applyDailyCoinCap(outcome.totalCoins, coinsEarnedToday);
     const elapsedMins = startedAtRef.current
@@ -452,7 +519,7 @@ function LessonSession({ lesson }) {
       subject: lesson.subject,
       correctCount: correctOnFirstTry,
       accuracy,
-      isWorldFinal: lesson.step === 9,
+      isWorldFinal: isWorldBoss,
       durationMins: elapsedMins,
     });
 
@@ -474,10 +541,12 @@ function LessonSession({ lesson }) {
   };
 
   const handleReplay = () => {
+    cancelSpeech();
     submittingRef.current = false;
     startedAtRef.current = Date.now();
     setQuestionIndex(0);
     setCorrectOnFirstTry(0);
+    setFirstTryCombo(0);
     setCompletionSummary(null);
     initQuestionState(lesson.questions[0]);
   };
@@ -550,15 +619,44 @@ function LessonSession({ lesson }) {
               </div>
             </div>
 
-            {lesson.isTemplate && (
-              <div className="mt-3 rounded-2xl border border-amber-300/50 bg-amber-500/20 px-3.5 py-2 text-xs font-semibold text-amber-100">
-                Template Practice Notice: Custom unit questions cover nodes 1–3 of every world. This template drill builds active mastery and counts toward your progress!
+            {lesson.conceptOverview && (
+              <div className="mt-3 rounded-2xl border border-cyan-300/35 bg-indigo-950/65 p-3.5 text-xs text-indigo-100">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-heading font-extrabold text-cyan-200">
+                    <BookOpen className="h-4 w-4 text-yellow-300" />
+                    Concept Briefing · Key Idea &amp; Rule
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={showConceptNotes}
+                    onClick={() => setShowConceptNotes((prev) => !prev)}
+                    className="rounded-full border border-cyan-300/40 bg-indigo-900/80 px-2.5 py-0.5 font-heading text-[11px] font-bold text-cyan-100 hover:bg-indigo-800"
+                  >
+                    {showConceptNotes ? 'Hide Notes' : 'Show Concept Notes'}
+                  </button>
+                </div>
+                {showConceptNotes && (
+                  <div className="mt-2.5 space-y-1.5 border-t border-indigo-400/20 pt-2.5 leading-relaxed">
+                    <p>{lesson.conceptOverview.keyIdea}</p>
+                    {lesson.conceptOverview.keyFormulaOrRule && (
+                      <p className="font-heading font-bold text-yellow-200">
+                        Rule: {lesson.conceptOverview.keyFormulaOrRule}
+                      </p>
+                    )}
+                    {lesson.conceptOverview.workedExample && (
+                      <p className="text-teal-200">
+                        Example: {lesson.conceptOverview.workedExample}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
             <div
               className="mt-4 h-3 w-full overflow-hidden rounded-full bg-indigo-950 p-0.5"
               role="progressbar"
+              aria-label="Lesson question progress"
               aria-valuenow={progressPct}
               aria-valuemin={0}
               aria-valuemax={100}
@@ -600,16 +698,14 @@ function LessonSession({ lesson }) {
                   {KIND_LABELS[currentQuestion.kind] || 'Challenge'}
                 </span>
 
-                {band === 'foundation' && (
-                  <button
-                    type="button"
-                    onClick={handleSpeakPrompt}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-cyan-300/50 bg-cyan-500/20 px-3 py-1 font-heading text-xs font-bold text-cyan-100 hover:bg-cyan-500/35"
-                  >
-                    <Volume2 className="h-4 w-4" />
-                    Read Aloud
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={handleSpeakPrompt}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-cyan-300/50 bg-cyan-500/20 px-3 py-1 font-heading text-xs font-bold text-cyan-100 hover:bg-cyan-500/35"
+                >
+                  <Volume2 className="h-4 w-4" />
+                  Read Aloud
+                </button>
               </div>
 
               <h2 className="mt-3 font-heading text-lg font-extrabold text-white sm:text-xl">
@@ -635,6 +731,7 @@ function LessonSession({ lesson }) {
                 onCheckBlank={handleCheckBlank}
                 onCheckOrder={handleCheckOrder}
                 onPairMatch={handlePairMatch}
+                onUnpairMatch={handleUnpairMatch}
                 onCheckMatch={handleCheckMatch}
               />
 
@@ -796,9 +893,43 @@ function LessonSession({ lesson }) {
 }
 
 function LessonPage() {
-  const { lessonId } = useParams();
+  const params = useParams();
+  const resolvedId =
+    params.lessonId !== undefined
+      ? params.lessonId
+      : typeof params['*'] === 'string' && params['*'].startsWith('lesson/')
+        ? params['*'].slice('lesson/'.length)
+        : 'w1-n1';
   const { user } = useAuth();
-  const lesson = getLessonById(lessonId);
+  const lesson = getLessonById(resolvedId);
+
+  if (!lesson) {
+    return (
+      <div className="mx-auto max-w-xl rounded-[32px] border border-indigo-300/30 bg-indigo-950/80 p-8 text-center text-white shadow-2xl">
+        <DexMascot
+          mood="thinking"
+          size={110}
+          showBadge={false}
+          speech="Hmm—I couldn't find that lesson module!"
+        />
+        <h1 className="mt-4 font-heading text-2xl font-extrabold text-white">
+          Lesson Module Not Found
+        </h1>
+        <p className="mt-2 text-sm text-indigo-200">
+          The lesson link <code>{resolvedId}</code> doesn&apos;t match an active topic in our catalog. Pick any unlocked lesson on the Journey Map or Subject Explorer!
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <GameButton to="/journey" variant="primary" size="md">
+            <Compass className="h-4 w-4" />
+            OPEN JOURNEY MAP
+          </GameButton>
+          <GameButton to="/dashboard" variant="outline" size="md">
+            BACK TO DASHBOARD
+          </GameButton>
+        </div>
+      </div>
+    );
+  }
 
   return <LessonSession key={`${user?.id || 'guest'}:${lesson.id}`} lesson={lesson} />;
 }

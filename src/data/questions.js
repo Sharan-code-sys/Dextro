@@ -1,5 +1,19 @@
+import {
+  WORLD_1_TO_3_CONCEPTS,
+  WORLD_1_TO_3_QUESTIONS,
+} from './curriculumWorlds1To3';
+import {
+  WORLD_4_TO_6_CONCEPTS,
+  WORLD_4_TO_6_QUESTIONS,
+} from './curriculumWorlds4To6';
+
+export const CONCEPT_NOTES_BY_ID = {
+  ...WORLD_1_TO_3_CONCEPTS,
+  ...WORLD_4_TO_6_CONCEPTS,
+};
+
 export const QUESTION_BANK = {
-  // WORLD 1 (Class 5 CBSE Maths & Science — Foundation)
+  // WORLD 1 (Class 5 Maths & Science — Foundation)
   'w1-n1': [
     { id: 'w1n1-1', kind: 'image', visualKey: 'shells-tens', prompt: 'Look at the picture: 2 groups of 10 shells plus 4 single shells equals:', options: ['14', '24', '42', '20'], correctIndex: 1, explanation: '2 tens (20) + 4 ones = 24 shells.', hint: 'Count tens first (10, 20), then add 4!' },
     { id: 'w1n1-2', kind: 'truefalse', prompt: 'True or False: In the Indian system, 1 Lakh equals 1,00,000.', options: ['True', 'False'], correctIndex: 0, explanation: '1 Lakh has five zeros: 1,00,000.', hint: '100 thousands make 1 Lakh!' },
@@ -51,13 +65,13 @@ export const QUESTION_BANK = {
     { id: 'w2n3-6', kind: 'mcq', prompt: 'A rectangular garden has perimeter 30 m and length 10 m. What is its breadth?', options: ['5 m', '10 m', '20 m', '3 m'], correctIndex: 0, explanation: '2(10 + b) = 30 ⇒ 10 + b = 15 ⇒ b = 5 m.', hint: 'Half the perimeter is 15 m!' },
   ],
 
-  // WORLD 3 (Classes 8–9 CBSE Maths & Science — Explorer)
+  // WORLD 3 (Classes 8–9 Maths & Science — Explorer)
   'w3-n1': [
     { id: 'w3n1-1', kind: 'mcq', prompt: 'Solve for x: 3x − 7 = 14', options: ['x = 5', 'x = 7', 'x = 21', 'x = 3'], correctIndex: 1, explanation: 'Add 7 to both sides: 3x = 21 ⇒ x = 7.', hint: 'Transpose −7 to the RHS as +7 first.' },
     { id: 'w3n1-2', kind: 'truefalse', prompt: 'True or False: A linear equation in one variable always has highest variable power equal to 1.', options: ['True', 'False'], correctIndex: 0, explanation: 'Degree 1 equations are called linear equations (e.g., ax + b = c).', hint: 'Notice the root word "line"—graph is a straight line!' },
     { id: 'w3n1-3', kind: 'fillblank', prompt: 'If 5(x − 2) = 20, then x = ____.', answer: '6', accepted: ['6'], explanation: 'Divide both sides by 5: x − 2 = 4 ⇒ x = 6.', hint: 'First divide 20 by 5!' },
     { id: 'w3n1-4', kind: 'order', prompt: 'Order the steps to solve 2x + 5 = 17:', items: ['Divide both sides by 2 to get x = 6', 'Subtract 5 from both sides to get 2x = 12', 'Start with 2x + 5 = 17'], correctOrder: ['Start with 2x + 5 = 17', 'Subtract 5 from both sides to get 2x = 12', 'Divide both sides by 2 to get x = 6'], explanation: 'Undo addition/subtraction first, then multiplication/division.', hint: 'Begin with the original equation.' },
-    { id: 'w3n1-5', kind: 'match', prompt: 'Match word phrases to algebraic expressions:', pairs: [{ left: '5 more than twice x', right: '2x + 5' }, { left: 'Half of x minus 3', right: 'x/2 − 3' }, { left: 'Sum of two consecutive integers', right: 'n + (n + 1)' }], explanation: 'Translating sentences into equations solves CBSE word problems cleanly!', hint: '"Twice x" means 2x.' },
+    { id: 'w3n1-5', kind: 'match', prompt: 'Match word phrases to algebraic expressions:', pairs: [{ left: '5 more than twice x', right: '2x + 5' }, { left: 'Half of x minus 3', right: 'x/2 − 3' }, { left: 'Sum of two consecutive integers', right: 'n + (n + 1)' }], explanation: 'Translating sentences into equations solves word problems cleanly!', hint: '"Twice x" means 2x.' },
     { id: 'w3n1-6', kind: 'mcq', prompt: 'The perimeter of a rectangle is 42 cm and its length is 3 cm more than its breadth b. Which equation finds b?', options: ['2(b + 3 + b) = 42', 'b(b + 3) = 42', '2b + 3 = 42', '4b + 3 = 42'], correctIndex: 0, explanation: 'Perimeter = 2(length + breadth) = 2((b + 3) + b) = 42.', hint: 'Recall P = 2(l + b).' },
   ],
   'w3-n2': [
@@ -77,7 +91,7 @@ export const QUESTION_BANK = {
     { id: 'w3n3-6', kind: 'mcq', prompt: 'Who discovered and named "cells" while observing thin cork slices in 1665?', options: ['Robert Hooke', 'Isaac Newton', 'Charles Darwin', 'Marie Curie'], correctIndex: 0, explanation: 'Robert Hooke saw honeycomb-like rooms in cork under an early microscope.', hint: 'Look for Robert H.!' },
   ],
 
-  // WORLD 4 (Class 9 CBSE Science & Maths — Explorer)
+  // WORLD 4 (Class 9 Science & Maths — Explorer)
   'w4-n1': [
     { id: 'w4n1-1', kind: 'image', visualKey: 'rocket-forces', prompt: 'Why does an ISRO rocket accelerate upward when exhaust gases push downward?', options: ['Action & reaction act on two different bodies', 'Gravity stops working', 'Exhaust has zero mass', 'Air disappears'], correctIndex: 0, explanation: 'Exhaust gases push upward on the rocket while the rocket pushes gases downward.', hint: 'Forces on different bodies do not cancel out!' },
     { id: 'w4n1-2', kind: 'truefalse', prompt: 'True or False: Inertia of an object increases with its mass.', options: ['True', 'False'], correctIndex: 0, explanation: 'Mass is the quantitative measure of inertia.', hint: 'Compare pushing an empty cart vs. a loaded truck.' },
@@ -103,7 +117,7 @@ export const QUESTION_BANK = {
     { id: 'w4n3-6', kind: 'mcq', prompt: 'Law of Conservation of Mass states that in a chemical reaction, total mass:', options: ['Increases', 'Decreases', 'Remains constant', 'Becomes zero'], correctIndex: 2, explanation: 'Atoms rearrange without being created or destroyed.', hint: 'Antoine Lavoisier proved reactants mass = products mass!' },
   ],
 
-  // WORLD 5 (Class 10 CBSE Board Bridge — Explorer)
+  // WORLD 5 (Class 10 Board Bridge — Explorer)
   'w5-n1': [
     { id: 'w5n1-1', kind: 'mcq', prompt: 'For quadratic equation ax² + bx + c = 0 (a ≠ 0), when are roots real and equal?', options: ['b² − 4ac > 0', 'b² − 4ac = 0', 'b² − 4ac < 0', 'a + b + c = 0'], correctIndex: 1, explanation: 'Discriminant D = b² − 4ac = 0 collapses the ±√D term to give equal roots x = −b / 2a.', hint: 'When √D = 0, both roots match!' },
     { id: 'w5n1-2', kind: 'truefalse', prompt: 'True or False: The equation x² + 4 = 0 has two distinct real roots.', options: ['True', 'False'], correctIndex: 1, explanation: 'D = 0² − 4(1)(4) = −16 < 0, so it has no real roots (only imaginary).', hint: 'Can the square of a real number ever equal −4?' },
@@ -129,7 +143,7 @@ export const QUESTION_BANK = {
     { id: 'w5n3-6', kind: 'mcq', prompt: 'If tan A = 3/4 in a right triangle, what is sec A?', options: ['4/5', '5/4', '5/3', '3/5'], correctIndex: 1, explanation: 'With 3–4–5 triangle, hypotenuse = 5, base = 4 ⇒ cos A = 4/5 ⇒ sec A = 5/4.', hint: 'Use sec²A = 1 + tan²A = 1 + 9/16 = 25/16!' },
   ],
 
-  // WORLD 6 (Class 11 CBSE Maths, Physics, Chemistry — Achiever)
+  // WORLD 6 (Class 11 Maths, Physics, Chemistry — Achiever)
   'w6-n1': [
     { id: 'w6n1-1', kind: 'mcq', prompt: 'If n(A) = 20, n(B) = 15, and n(A ∩ B) = 5, find n(A ∪ B):', options: ['40', '30', '25', '35'], correctIndex: 1, explanation: 'n(A ∪ B) = n(A) + n(B) − n(A ∩ B) = 20 + 15 − 5 = 30.', hint: 'Subtract the overlap so it is not counted twice.' },
     { id: 'w6n1-2', kind: 'truefalse', prompt: 'True or False: The empty set ∅ is a subset of every set.', options: ['True', 'False'], correctIndex: 0, explanation: 'Vacuously every element of ∅ belongs to any set A.', hint: 'Check total subsets formula 2^n—∅ is always included!' },
@@ -154,4 +168,6 @@ export const QUESTION_BANK = {
     { id: 'w6n3-5', kind: 'match', prompt: 'Match subshell l values to orbital counts:', pairs: [{ left: 's (l=0)', right: '1 orbital (2 e⁻)' }, { left: 'p (l=1)', right: '3 orbitals (6 e⁻)' }, { left: 'd (l=2)', right: '5 orbitals (10 e⁻)' }], explanation: 'Number of orbitals per subshell = 2l + 1.', hint: 'Count boxes: s has 1, p has 3, d has 5!' },
     { id: 'w6n3-6', kind: 'mcq', prompt: 'Which rule states electrons fill degenerate orbitals singly with parallel spins before pairing?', options: ['Hund’s Rule', 'Heisenberg Principle', 'Bohr Postulate', 'Dalton Law'], correctIndex: 0, explanation: 'Hund’s Rule of Maximum Multiplicity minimizes electron–electron repulsion.', hint: 'Seats on a bus rule: one per seat before sharing!' },
   ],
+  ...WORLD_1_TO_3_QUESTIONS,
+  ...WORLD_4_TO_6_QUESTIONS,
 };

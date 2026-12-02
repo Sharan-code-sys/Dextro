@@ -5,7 +5,14 @@ import GameButton from '../components/common/GameButton';
 
 function NotFoundPage() {
   return (
-    <div className="dx-space-canvas flex min-h-screen flex-col items-center justify-center px-4 py-12 text-center text-white">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="dx-space-canvas flex min-h-screen flex-col items-center justify-center px-4 py-12 text-center text-white"
+    >
+      <a href="#main-content" className="dx-skip-link">
+        Skip to main content
+      </a>
       <div className="dx-glass-dark max-w-lg rounded-[32px] p-8">
         <div className="flex justify-center">
           <DexMascot
@@ -25,18 +32,14 @@ function NotFoundPage() {
         </p>
 
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link to="/dashboard">
-            <GameButton variant="primary" size="md">
-              <Compass className="h-4 w-4" />
-              GO TO DASHBOARD
-            </GameButton>
-          </Link>
-          <Link to="/journey">
-            <GameButton variant="teal" size="md">
-              <Rocket className="h-4 w-4" />
-              JOURNEY MAP
-            </GameButton>
-          </Link>
+          <GameButton to="/dashboard" variant="primary" size="md">
+            <Compass className="h-4 w-4" />
+            GO TO DASHBOARD
+          </GameButton>
+          <GameButton to="/journey" variant="teal" size="md">
+            <Rocket className="h-4 w-4" />
+            JOURNEY MAP
+          </GameButton>
           <Link
             to="/"
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-indigo-300/40 px-4 font-heading text-xs font-bold text-white hover:bg-white/10"
@@ -46,7 +49,7 @@ function NotFoundPage() {
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

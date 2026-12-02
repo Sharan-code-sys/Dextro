@@ -75,7 +75,7 @@ function DemoActionModal({ modal, onClose, onEnterWorld }) {
               Where Indian K–12 Learning Feels Like an Adventure
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              DEXTRO pairs NCERT-aligned lessons and quizzes with ethical
+              DEXTRO pairs structured K–12 lessons and quizzes with ethical
               gamification—XP, DEXTRO Coins, streaks, badges, and our study guide{' '}
               <strong>Dex</strong>—tailored cleanly for Foundation, Explorer, and
               Achiever students.
@@ -126,11 +126,10 @@ function DemoActionModal({ modal, onClose, onEnterWorld }) {
                   key={p.id}
                   type="button"
                   onClick={() => setSelectedPersona(p.id)}
-                  className={`flex w-full items-center justify-between rounded-2xl border-2 px-4 py-3 text-left text-sm font-semibold transition ${
-                    selectedPersona === p.id
+                  className={`flex w-full items-center justify-between rounded-2xl border-2 px-4 py-3 text-left text-sm font-semibold transition ${selectedPersona === p.id
                       ? 'border-indigo-600 bg-indigo-50 text-indigo-950'
                       : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-200'
-                  }`}
+                    }`}
                 >
                   <span>{p.label}</span>
                   <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-indigo-700 shadow-sm">
@@ -174,11 +173,10 @@ function DemoActionModal({ modal, onClose, onEnterWorld }) {
                   key={grade}
                   type="button"
                   onClick={() => setSelectedClass(grade)}
-                  className={`dx-tabular min-h-[42px] rounded-xl border-2 font-heading text-xs font-bold transition ${
-                    selectedClass === grade
+                  className={`dx-tabular min-h-[42px] rounded-xl border-2 font-heading text-xs font-bold transition ${selectedClass === grade
                       ? 'border-indigo-600 bg-indigo-600 text-white shadow'
                       : 'border-slate-200 bg-slate-50 text-indigo-950 hover:border-indigo-300'
-                  }`}
+                    }`}
                 >
                   Class {grade}
                 </button>
@@ -196,11 +194,10 @@ function DemoActionModal({ modal, onClose, onEnterWorld }) {
                       key={stream}
                       type="button"
                       onClick={() => setSelectedStream(stream)}
-                      className={`rounded-full border px-3 py-1 text-xs font-bold ${
-                        selectedStream === stream
+                      className={`rounded-full border px-3 py-1 text-xs font-bold ${selectedStream === stream
                           ? 'border-teal-700 bg-teal-700 text-white'
                           : 'border-slate-200 bg-white text-slate-700'
-                      }`}
+                        }`}
                     >
                       {stream}
                     </button>

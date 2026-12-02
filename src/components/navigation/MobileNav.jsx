@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bell,
@@ -42,27 +42,67 @@ const MORE_LINKS = [
 
 function MobileNav() {
   const [moreOpen, setMoreOpen] = useState(false);
-  const { coins, streak, unreadNotificationsCount } = useGame();
+  const location = useLocation();
+  const {
+    coins = 0,
+    streak = 0,
+    unreadNotificationsCount = 0,
+    settings = {},
+    parentControls = {},
+  } = useGame();
+
+  const isPlixieSpaceRoute =
+    location.pathname.startsWith('/journey') ||
+    location.pathname.startsWith('/lesson') ||
+    location.pathname.startsWith('/practice');
+
+  const showLeaderboard =
+    settings?.leaderboardVisible !== false && parentControls?.leaderboardEnabled !== false;
+  const showFriends =
+    settings?.friendsEnabled !== false && parentControls?.friendsEnabled !== false;
+
+  const visibleMoreLinks = MORE_LINKS.filter((item) => {
+    if (item.to === '/leaderboard' && !showLeaderboard) return false;
+    if (item.to === '/friends' && !showFriends) return false;
+    return true;
+  });
+
+  useEffect(() => {
+    if (!moreOpen || typeof window === 'undefined') return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
 
   return (
     <>
-      <header className="dx-topbar sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-indigo-100 bg-white/95 px-3 py-2.5 backdrop-blur-md lg:hidden">
-        <NavLink to="/dashboard" aria-label="DEXTRO Dashboard">
-          <BrandLogo />
+      <header
+        className={`sticky top-0 z-40 flex items-center justify-between gap-2 px-3 py-2.5 backdrop-blur-md lg:hidden ${isPlixieSpaceRoute
+            ? 'border-b border-white/15 bg-indigo-950/75 text-white'
+            : 'dx-topbar border-b border-indigo-100 bg-white/95 text-indigo-950'
+          }`}
+      >
+        <NavLink to="/dashboard" aria-label="DEXTRO Dashboard" className="min-w-0 shrink">
+          <BrandLogo variant={isPlixieSpaceRoute ? 'dark' : 'light'} />
         </NavLink>
 
-        <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 font-heading text-xs font-extrabold text-orange-700">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2 py-1 font-heading text-xs font-extrabold text-orange-700">
             <Flame className="dx-flame-pulse h-3.5 w-3.5 text-orange-500" />
             {streak}d
           </span>
-          <NavLink to="/store">
+          <NavLink to="/store" aria-label="Open Rewards Store">
             <CoinBadge coins={coins} size="sm" />
           </NavLink>
           <NavLink
             to="/notifications"
-            aria-label="Notifications"
-            className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-indigo-100 bg-indigo-50 text-indigo-800"
+            aria-label={`Notifications${unreadNotificationsCount > 0 ? `, ${unreadNotificationsCount} unread` : ''}`}
+            className={`relative inline-flex h-10 w-10 items-center justify-center rounded-full border ${isPlixieSpaceRoute
+                ? 'border-white/20 bg-white/10 text-white'
+                : 'border-indigo-100 bg-indigo-50 text-indigo-800'
+              }`}
           >
             <Bell className="h-4 w-4" />
             {unreadNotificationsCount > 0 && (
@@ -80,8 +120,9 @@ function MobileNav() {
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
-            className="fixed inset-x-0 bottom-16 z-40 max-h-[70vh] overflow-y-auto rounded-t-3xl border-t-2 border-indigo-200 bg-white p-4 shadow-2xl lg:hidden"
+            className="dx-surface-card fixed inset-x-0 bottom-16 z-40 max-h-[70vh] overflow-y-auto rounded-t-3xl border-t-2 border-indigo-200 bg-white p-4 shadow-2xl lg:hidden"
             role="dialog"
+            aria-modal="true"
             aria-label="More DEXTRO Pages"
           >
             <div className="mb-3 flex items-center justify-between">
@@ -98,7 +139,7 @@ function MobileNav() {
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {MORE_LINKS.map((item) => {
+              {visibleMoreLinks.map((item) => {
                 const Icon = item.icon;
                 return (
                   <NavLink
@@ -106,10 +147,9 @@ function MobileNav() {
                     to={item.to}
                     onClick={() => setMoreOpen(false)}
                     className={({ isActive }) =>
-                      `flex min-h-[44px] items-center gap-2 rounded-2xl px-3 py-2 font-heading text-xs font-bold ${
-                        isActive
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-slate-50 text-indigo-950 hover:bg-indigo-50'
+                      `flex min-h-[44px] items-center gap-2 rounded-2xl px-3 py-2 font-heading text-xs font-bold ${isActive
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-50 text-indigo-950 hover:bg-indigo-50'
                       }`
                     }
                   >
@@ -126,7 +166,7 @@ function MobileNav() {
       {/* Bottom 5-Item Nav (44px+ touch targets) */}
       <nav
         aria-label="Mobile Bottom Navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-indigo-100 bg-white/95 px-1 py-1.5 backdrop-blur-lg lg:hidden"
+        className="dx-mobile-bottomnav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-indigo-100 bg-white/95 px-1 py-1.5 backdrop-blur-lg lg:hidden"
       >
         {BOTTOM_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -136,8 +176,7 @@ function MobileNav() {
               to={tab.to}
               onClick={() => setMoreOpen(false)}
               className={({ isActive }) =>
-                `flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl font-heading text-[11px] font-bold transition ${
-                  isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500'
+                `flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl font-heading text-[11px] font-bold transition ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500'
                 }`
               }
             >
@@ -151,9 +190,8 @@ function MobileNav() {
           type="button"
           onClick={() => setMoreOpen((prev) => !prev)}
           aria-expanded={moreOpen}
-          className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl font-heading text-[11px] font-bold ${
-            moreOpen ? 'bg-indigo-600 text-white' : 'text-slate-500'
-          }`}
+          className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl font-heading text-[11px] font-bold ${moreOpen ? 'bg-indigo-600 text-white' : 'text-slate-500'
+            }`}
         >
           <MoreHorizontal className="h-5 w-5" />
           <span>More</span>

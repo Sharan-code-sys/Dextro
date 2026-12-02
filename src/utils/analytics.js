@@ -2,6 +2,7 @@ import { DEMO_LEADERBOARD_USERS } from '../data/demoUsers';
 import { AI_DAILY_CREDITS, GRADE_BANDS } from '../data/levels';
 import { QUEST_DEFINITIONS } from '../data/quests';
 import { ALL_JOURNEY_NODES, LEARNING_WORLDS } from '../data/worlds';
+import { SUBJECT_LIBRARY_MODULES } from '../data/subjectModules';
 import { daysBetweenDayKeys, getLocalDayKey, getMondayWeekKey } from './dates';
 
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -79,7 +80,9 @@ export function getNodeStudyMinutes(lessonId, durationOverride) {
   if (Number.isFinite(explicit) && explicit > 0) {
     return Math.round(explicit);
   }
-  const node = ALL_JOURNEY_NODES.find((n) => n.id === lessonId);
+  const node =
+    ALL_JOURNEY_NODES.find((n) => n.id === lessonId) ||
+    SUBJECT_LIBRARY_MODULES.find((m) => m.id === lessonId);
   const parsed = parseNodeDurationMinutes(node?.duration);
   return parsed > 0 ? parsed : 5;
 }
@@ -494,14 +497,39 @@ export function getMonthlyTrendData(
 }
 
 function classifyNodeSubject(node) {
-  const subj = String(node?.subject || '').toLowerCase();
   if (node?.type === 'checkpoint' || node?.type === 'miniboss' || node?.type === 'boss') {
     return 'Checkpoints & Bosses';
   }
+  const subj = String(node?.subjectGroup || node?.subject || '').toLowerCase();
   if (subj.includes('math')) return 'Mathematics';
   if (subj.includes('physics')) return 'Physics';
   if (subj.includes('chem')) return 'Chemistry';
-  if (subj.includes('science') || subj.includes('bio')) return 'Science';
+  if (subj.includes('english') || subj.includes('grammar') || subj.includes('rhetoric')) {
+    return 'English';
+  }
+  if (
+    subj.includes('social') ||
+    subj.includes('history') ||
+    subj.includes('geography') ||
+    subj.includes('civic')
+  ) {
+    return 'Social Science';
+  }
+  if (subj.includes('computer') || subj.includes('python') || subj.includes('sql') || subj.includes('coding')) {
+    return 'Computer Science';
+  }
+  if (
+    subj.includes('commerce') ||
+    subj.includes('accountancy') ||
+    subj.includes('economic') ||
+    subj.includes('business')
+  ) {
+    return 'Commerce & Economics';
+  }
+  if (subj.includes('humanit') || subj.includes('polity')) {
+    return 'Humanities';
+  }
+  if (subj.includes('science') || subj.includes('bio') || subj.includes('evs')) return 'Science';
   return 'Core Mastery';
 }
 
@@ -510,6 +538,11 @@ const SUBJECT_GRADIENTS = {
   Science: 'from-teal-500 to-cyan-500',
   Physics: 'from-blue-600 to-cyan-500',
   Chemistry: 'from-emerald-500 to-teal-600',
+  English: 'from-pink-500 to-rose-500',
+  'Social Science': 'from-amber-500 to-orange-500',
+  'Computer Science': 'from-cyan-500 to-indigo-600',
+  'Commerce & Economics': 'from-violet-600 to-fuchsia-600',
+  Humanities: 'from-rose-600 to-amber-500',
   'Checkpoints & Bosses': 'from-amber-400 to-orange-500',
   'Core Mastery': 'from-rose-500 to-pink-500',
 };
@@ -518,7 +551,8 @@ export function getBandSubjectProgress(completedLessons = {}, band = 'foundation
   const safeBand = GRADE_BANDS[band] ? band : 'foundation';
   const bandWorlds = LEARNING_WORLDS.filter((w) => w.band === safeBand);
   const sourceWorlds = bandWorlds.length > 0 ? bandWorlds : LEARNING_WORLDS;
-  const nodes = sourceWorlds.flatMap((w) => w.nodes);
+  const bandModules = SUBJECT_LIBRARY_MODULES.filter((m) => m.worldBand === safeBand);
+  const nodes = [...sourceWorlds.flatMap((w) => w.nodes), ...bandModules];
 
   const buckets = new Map();
   for (const node of nodes) {

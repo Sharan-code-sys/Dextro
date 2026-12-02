@@ -37,6 +37,8 @@ const DEFAULT_AUTH = {
   isDemoUser: false,
 };
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function normalizeDemoPassword(value) {
   return String(value ?? '').trim();
 }
@@ -243,16 +245,28 @@ export function AuthProvider({ children }) {
   );
 
   const signupDemo = useCallback(
-    ({ username, email, password, classNum = 5, parentEmail = '', parentConsent = true }) => {
+    ({
+      username,
+      email,
+      password,
+      classNum = 5,
+      parentEmail = '',
+      parentConsent = true,
+      stream = '',
+    }) => {
       const cleanName = String(username || '').trim();
       const cleanEmail = String(email || '').trim().toLowerCase();
       const cleanPassword = normalizeDemoPassword(password);
+      const cleanParentEmail = String(parentEmail || '').trim().toLowerCase();
 
       if (cleanName.length < 2) {
         return { ok: false, error: 'Pick a friendly learner nickname (at least 2 characters).' };
       }
-      if (!cleanEmail.includes('@')) {
-        return { ok: false, error: 'Please enter a valid demo email address.' };
+      if (!EMAIL_REGEX.test(cleanEmail)) {
+        return { ok: false, error: 'Please enter a valid demo email address (e.g., learner@dextro.edu).' };
+      }
+      if (cleanParentEmail && !EMAIL_REGEX.test(cleanParentEmail)) {
+        return { ok: false, error: 'Please enter a valid parent/guardian demo email address.' };
       }
       if (cleanPassword.length < 6) {
         return { ok: false, error: 'Choose a password with at least 6 characters.' };
@@ -298,7 +312,16 @@ export function AuthProvider({ children }) {
         email: cleanEmail,
         classNum: gradeNumber,
         band,
-        gradeLabel: `Class ${gradeNumber} · ${bandLabel}`,
+        gradeLabel:
+          band === 'achiever' && stream
+            ? `Class ${gradeNumber} · ${stream === 'commerce'
+              ? 'Commerce'
+              : stream === 'humanities'
+                ? 'Humanities'
+                : 'Science (PCM/PCB)'
+            }`
+            : `Class ${gradeNumber} · ${bandLabel}`,
+        stream: band === 'achiever' && ['science', 'commerce', 'humanities'].includes(stream) ? stream : '',
         worldFocus:
           band === 'foundation'
             ? 'discovery-island'

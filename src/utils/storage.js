@@ -554,6 +554,28 @@ export function clearAllDextroStorage() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
     window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    window.localStorage.removeItem(ACCOUNTS_STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_MIGRATION_KEY);
+    window.localStorage.removeItem(GAME_STORAGE_KEY);
+
+    const keysToRemove = [];
+    if (typeof window.localStorage.length === 'number' && typeof window.localStorage.key === 'function') {
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith(GAME_STORAGE_PREFIX)) {
+          keysToRemove.push(k);
+        }
+      }
+    } else if (isPlainObject(window.localStorage._data)) {
+      for (const k of Object.keys(window.localStorage._data)) {
+        if (k.startsWith(GAME_STORAGE_PREFIX)) {
+          keysToRemove.push(k);
+        }
+      }
+    }
+    for (const k of keysToRemove) {
+      window.localStorage.removeItem(k);
+    }
   } catch {
     // Ignore
   }

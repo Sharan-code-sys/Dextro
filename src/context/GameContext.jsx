@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { GameContext } from './useGame';
 import { useAuth } from './useAuth';
 import { ACHIEVEMENTS_CATALOG } from '../data/achievements';
@@ -53,10 +53,10 @@ const CONSUMABLE_STORE_ITEM_IDS = new Set(
 function isConsumableStoreItem(item) {
   return Boolean(
     item &&
-      (item.consumable ||
-        item.effectType === 'streak_freeze' ||
-        item.equipType === 'freeze' ||
-        CONSUMABLE_STORE_ITEM_IDS.has(item.id))
+    (item.consumable ||
+      item.effectType === 'streak_freeze' ||
+      item.equipType === 'freeze' ||
+      CONSUMABLE_STORE_ITEM_IDS.has(item.id))
   );
 }
 
@@ -255,20 +255,25 @@ function syncNotifications(state) {
   }
 
   const remindersActive = state?.settings?.remindersEnabled !== false;
-  const unchangedStreak =
+  const sameDayAsPrev =
     prevStreakNotif &&
-    prevStreakNotif.title === streakTitle &&
-    prevStreakNotif.message === streakMsg;
+    ((prevStreakNotif.dayKey && prevStreakNotif.dayKey === state?.currentDayKey) ||
+      (!prevStreakNotif.dayKey &&
+        prevStreakNotif.title === streakTitle &&
+        prevStreakNotif.message === streakMsg));
+  const newlyBrokenAlert =
+    streak === 0 && broken > 1 && !String(prevStreakNotif?.title || '').includes('Alert');
 
   const singleStreakNotification = remindersActive
     ? {
-        id: 'notif-streak-system',
-        type: 'streak',
-        title: streakTitle,
-        message: streakMsg,
-        time: securedToday ? 'Active Today' : 'Today',
-        read: unchangedStreak ? Boolean(prevStreakNotif.read) : false,
-      }
+      id: 'notif-streak-system',
+      type: 'streak',
+      dayKey: state?.currentDayKey || '',
+      title: streakTitle,
+      message: streakMsg,
+      time: securedToday ? 'Active Today' : 'Today',
+      read: sameDayAsPrev && !newlyBrokenAlert ? Boolean(prevStreakNotif.read) : false,
+    }
     : null;
 
   const invites = Array.isArray(state?.challengeInvites) ? state.challengeInvites : [];
@@ -448,10 +453,10 @@ function evaluateAchievementsAndLevel(
     achievementPopup: newlyUnlocked[0] || draft.achievementPopup,
     levelUpEvent: leveledUp
       ? {
-          newLevel: nextLevel.level,
-          levelTitle: nextLevel.title,
-          stageName: nextLevel.stageName,
-        }
+        newLevel: nextLevel.level,
+        levelTitle: nextLevel.title,
+        stageName: nextLevel.stageName,
+      }
       : draft.levelUpEvent,
     toast: combinedToast
       ? { id: `${nextXp}-${nextCoins}-${combinedToast.length}`, message: combinedToast }
@@ -484,6 +489,7 @@ function gameReducer(state, action) {
 
       const totalXpGain = reward.totalXp;
       const totalCoinGain = reward.totalCoins;
+      const cappedPreview = applyDailyCoinCap(totalCoinGain, baseState.coinsEarnedToday);
       const boostLabel =
         reward.boostBonusPct > 0 ? ` (incl. +${reward.boostBonusPct}% Streak Boost!)` : '';
 
@@ -493,16 +499,24 @@ function gameReducer(state, action) {
           stars: reward.bestStars,
           accuracy: reward.bestAccuracy,
           completedAt: previousRecord?.completedAt || baseState.currentDayKey,
+          xpEarned: (previousRecord?.xpEarned || 0) + totalXpGain,
+          durationMins: getNodeStudyMinutes(lessonId, durationMins),
         },
       };
 
       const nextPaused = { ...baseState.pausedLessons };
       delete nextPaused[lessonId];
 
+      const subjectText = String(subject).toLowerCase();
       const isSci =
-        String(subject).toLowerCase().includes('science') ||
-        String(subject).toLowerCase().includes('physics') ||
-        String(subject).toLowerCase().includes('chem');
+        subjectText.includes('science') ||
+        subjectText.includes('physics') ||
+        subjectText.includes('chem') ||
+        subjectText.includes('biology') ||
+        subjectText.includes('bio') ||
+        subjectText.includes('evs') ||
+        subjectText.includes('ecology') ||
+        subjectText.includes('botany');
       const isChap = nodeType === 'checkpoint' || nodeType === 'miniboss' || nodeType === 'boss';
 
       const prevWeeklyIds = Array.isArray(baseState.weeklyCompletedLessonIds)
@@ -551,7 +565,7 @@ function gameReducer(state, action) {
       };
 
       const msg = reward.isFirstAttempt
-        ? `Lesson complete! +${totalXpGain} XP & +${totalCoinGain} DEX Coins${boostLabel}`
+        ? `Lesson complete! +${totalXpGain} XP & +${cappedPreview.granted} DEX Coins${boostLabel}`
         : reward.improved
           ? `Score improved! +${totalXpGain} XP${boostLabel}`
           : `Replayed lesson (+${totalXpGain} XP${boostLabel}). Improve stars for bonus rewards!`;
@@ -786,8 +800,8 @@ function gameReducer(state, action) {
       const isConsumable = isConsumableStoreItem(storeItem);
       const isStreakFreezeConsumable = Boolean(
         storeItem.effectType === 'streak_freeze' ||
-          storeItem.id === 'item-streak-freeze' ||
-          storeItem.equipType === 'freeze'
+        storeItem.id === 'item-streak-freeze' ||
+        storeItem.equipType === 'freeze'
       );
       const levelInfo = getLevelInfo(state.xp);
 
@@ -856,15 +870,15 @@ function gameReducer(state, action) {
         },
         toast: isConsumable
           ? {
-              id: `bought-${storeItem.id}-${remainingCoins}-${nextFreezes}`,
-              message: isStreakFreezeConsumable
-                ? `Purchased ${storeItem.name}! (${nextFreezes} Shield${nextFreezes === 1 ? '' : 's'} active)`
-                : `Purchased ${storeItem.name}!`,
-            }
+            id: `bought-${storeItem.id}-${remainingCoins}-${nextFreezes}`,
+            message: isStreakFreezeConsumable
+              ? `Purchased ${storeItem.name}! (${nextFreezes} Shield${nextFreezes === 1 ? '' : 's'} active)`
+              : `Purchased ${storeItem.name}!`,
+          }
           : {
-              id: `bought-${storeItem.id}`,
-              message: `Purchased & equipped ${storeItem.name}!`,
-            },
+            id: `bought-${storeItem.id}`,
+            message: `Purchased & equipped ${storeItem.name}!`,
+          },
       };
 
       return {
@@ -974,7 +988,19 @@ function gameReducer(state, action) {
     }
 
     case 'ASK_DEX_AI': {
+      if (!state.parentControls?.aiEnabled) {
+        return {
+          ...state,
+          toast: {
+            id: `ai-paused-${state.currentDayKey}`,
+            message: 'AI Tutor is paused by Parent Controls — open Parent Dashboard to re-enable.',
+          },
+        };
+      }
       const { text, band, askedAtMs = 0 } = action.payload;
+      const cleanPrompt = String(text || '').trim();
+      if (!cleanPrompt) return state;
+
       const resetExpired = Boolean(
         state.aiCreditsResetAt && askedAtMs > 0 && askedAtMs >= state.aiCreditsResetAt
       );
@@ -993,16 +1019,87 @@ function gameReducer(state, action) {
       }
 
       const envReplies = DEX_RESPONSES[band] || DEX_RESPONSES.foundation;
-      const lower = text.toLowerCase();
+      const lower = cleanPrompt.toLowerCase();
       let reply = envReplies.default;
       if (lower.includes('fraction') || lower.includes('pizza') || lower.includes('simpler')) {
-        reply = envReplies.fraction || envReplies.default;
-      } else if (lower.includes('motion') || lower.includes('example') || lower.includes('force')) {
-        reply = envReplies.motion || envReplies.default;
-      } else if (lower.includes('gauss') || lower.includes('step')) {
-        reply = envReplies.gauss || envReplies.default;
+        reply = envReplies.fraction || envReplies.maths || envReplies.default;
+      } else if (lower.includes('motion') || lower.includes('force') || lower.includes('inertia')) {
+        reply = envReplies.motion || envReplies.science || envReplies.default;
+      } else if (lower.includes('gauss') || lower.includes('flux') || lower.includes('electric')) {
+        reply = envReplies.gauss || envReplies.science || envReplies.default;
       } else if (lower.includes('similar') || lower.includes('quiz')) {
         reply = envReplies.quiz || envReplies.default;
+      } else if (
+        lower.includes('python') ||
+        lower.includes('sql') ||
+        lower.includes('stack') ||
+        lower.includes('algorithm') ||
+        lower.includes('binary') ||
+        lower.includes('code') ||
+        lower.includes('loop') ||
+        lower.includes('debug')
+      ) {
+        reply = envReplies.cs || envReplies.default;
+      } else if (
+        lower.includes('english') ||
+        lower.includes('grammar') ||
+        lower.includes('noun') ||
+        lower.includes('verb') ||
+        lower.includes('tense') ||
+        lower.includes('passive') ||
+        lower.includes('rhetoric') ||
+        lower.includes('precis')
+      ) {
+        reply = envReplies.english || envReplies.default;
+      } else if (
+        lower.includes('equator') ||
+        lower.includes('history') ||
+        lower.includes('constitution') ||
+        lower.includes('monsoon') ||
+        lower.includes('account') ||
+        lower.includes('gdp') ||
+        lower.includes('elasticity') ||
+        lower.includes('commerce') ||
+        lower.includes('humanities') ||
+        lower.includes('social')
+      ) {
+        reply = envReplies.social || envReplies.default;
+      } else if (
+        lower.includes('plant') ||
+        lower.includes('seed') ||
+        lower.includes('photosynthesis') ||
+        lower.includes('cell') ||
+        lower.includes('acid') ||
+        lower.includes('enthalpy') ||
+        lower.includes('dna') ||
+        lower.includes('mitosis') ||
+        lower.includes('ohm') ||
+        lower.includes('light') ||
+        lower.includes('gravity') ||
+        lower.includes('science') ||
+        lower.includes('chemistry') ||
+        lower.includes('biology') ||
+        lower.includes('physics')
+      ) {
+        reply = envReplies.science || envReplies.default;
+      } else if (
+        lower.includes('equation') ||
+        lower.includes('discriminant') ||
+        lower.includes('angle') ||
+        lower.includes('area') ||
+        lower.includes('perimeter') ||
+        lower.includes('calculus') ||
+        lower.includes('derivative') ||
+        lower.includes('limit') ||
+        lower.includes('integral') ||
+        lower.includes('function') ||
+        lower.includes('domain') ||
+        lower.includes('trig') ||
+        lower.includes('math')
+      ) {
+        reply = envReplies.maths || envReplies.default;
+      } else if (lower.includes('example') || lower.includes('step')) {
+        reply = envReplies.maths || envReplies.science || envReplies.default;
       }
 
       const nextCredits = availableCredits - 1;
@@ -1025,7 +1122,7 @@ function gameReducer(state, action) {
         },
         tutorMessages: [
           ...state.tutorMessages,
-          { id: `u-${idBase}`, sender: 'student', text },
+          { id: `u-${idBase}`, sender: 'student', text: cleanPrompt },
           { id: `d-${idBase}`, sender: 'dex', text: reply },
         ],
       };
@@ -1049,10 +1146,20 @@ function gameReducer(state, action) {
 
     case 'REPORT_AI_ANSWER': {
       const { msgId } = action.payload;
+      if (state.reportedAiIds.includes(msgId)) return state;
       return {
         ...state,
         reportedAiIds: [...state.reportedAiIds, msgId],
-        toast: { id: `rep-${msgId}`, message: 'Answer flagged for review (demo safety log).' },
+        toast: { id: `rep-${msgId}`, message: 'Answer flagged for parent review.' },
+      };
+    }
+
+    case 'RESOLVE_REPORTED_AI': {
+      const { msgId } = action.payload;
+      return {
+        ...state,
+        reportedAiIds: state.reportedAiIds.filter((id) => id !== msgId),
+        toast: { id: `res-${msgId}`, message: 'Flagged AI answer marked reviewed.' },
       };
     }
 
@@ -1205,7 +1312,7 @@ export function GameProvider({ children }) {
       console.warn(
         '[DEXTRO Migration Notice]',
         state.legacyMigration.reason ||
-          'Legacy dextro_state_v3 ownership could not be verified and was preserved untouched.'
+        'Legacy dextro_state_v3 ownership could not be verified and was preserved untouched.'
       );
     }
   }, [state.legacyMigration]);
@@ -1336,17 +1443,48 @@ export function GameProvider({ children }) {
   );
   const simulateNextDay = useCallback(() => dispatch({ type: 'SIMULATE_NEXT_DAY' }), []);
   const repairStreak = useCallback(() => dispatch({ type: 'REPAIR_STREAK' }), []);
-  const askDex = useCallback(
-    (text, band) =>
-      dispatch({ type: 'ASK_DEX_AI', payload: { text, band, askedAtMs: Date.now() } }),
-    []
-  );
+  const aiGuardRef = useRef({
+    aiEnabled: true,
+    creditsRemaining: AI_DAILY_CREDITS,
+    creditsResetAt: null,
+  });
+
+  useEffect(() => {
+    aiGuardRef.current = {
+      aiEnabled: Boolean(state.parentControls?.aiEnabled),
+      creditsRemaining: state.aiCreditsRemaining ?? AI_DAILY_CREDITS,
+      creditsResetAt: state.aiCreditsResetAt ?? null,
+    };
+  }, [state.parentControls?.aiEnabled, state.aiCreditsRemaining, state.aiCreditsResetAt]);
+
+  const askDex = useCallback((text, band) => {
+    const clean = String(text || '').trim();
+    if (!clean) {
+      return { ok: false, error: 'Please type a question first (0 credits deducted).' };
+    }
+    const { aiEnabled, creditsRemaining, creditsResetAt } = aiGuardRef.current;
+    if (!aiEnabled) {
+      return { ok: false, error: 'AI Tutor is paused by Parent Controls.' };
+    }
+    const nowMs = Date.now();
+    const expired = Boolean(creditsResetAt && nowMs >= creditsResetAt);
+    const available = expired ? AI_DAILY_CREDITS : creditsRemaining;
+    if (available <= 0) {
+      return { ok: false, error: 'Daily 5/5 AI credit limit reached — resets after 24 hours.' };
+    }
+    dispatch({ type: 'ASK_DEX_AI', payload: { text: clean, band, askedAtMs: nowMs } });
+    return { ok: true };
+  }, []);
   const refreshExpiredAiCredits = useCallback(
     () => dispatch({ type: 'REFRESH_AI_CREDITS', payload: { nowMs: Date.now() } }),
     []
   );
   const reportAiAnswer = useCallback(
     (msgId) => dispatch({ type: 'REPORT_AI_ANSWER', payload: { msgId } }),
+    []
+  );
+  const resolveReportedAi = useCallback(
+    (msgId) => dispatch({ type: 'RESOLVE_REPORTED_AI', payload: { msgId } }),
     []
   );
   const interactCompanion = useCallback(
@@ -1407,7 +1545,7 @@ export function GameProvider({ children }) {
         unreadNotificationsCount,
         activeUserId: state.ownerScopeId,
         legacyMigration: state.legacyMigration,
-        activeProfile: WORLD_PROFILES.foundation,
+        activeProfile: WORLD_PROFILES[user?.band || 'foundation'] || WORLD_PROFILES.foundation,
         completeLessonNode,
         savePausedLesson,
         recordPracticeActivity,
@@ -1421,6 +1559,7 @@ export function GameProvider({ children }) {
         askDex,
         refreshExpiredAiCredits,
         reportAiAnswer,
+        resolveReportedAi,
         interactCompanion,
         respondChallenge,
         cheerFriend,

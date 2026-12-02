@@ -45,13 +45,20 @@ function SettingsPageContent({ user, updateProfileInfo, logout }) {
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [classNum, setClassNum] = useState(user?.classNum || 5);
   const [savedFlag, setSavedFlag] = useState(false);
+  const [defaultsRestoredFlag, setDefaultsRestoredFlag] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const savedTimerRef = useRef(null);
+  const restoredTimerRef = useRef(null);
 
   useEffect(() => {
     return () => {
       if (savedTimerRef.current !== null) {
         window.clearTimeout(savedTimerRef.current);
         savedTimerRef.current = null;
+      }
+      if (restoredTimerRef.current !== null) {
+        window.clearTimeout(restoredTimerRef.current);
+        restoredTimerRef.current = null;
       }
     };
   }, []);
@@ -159,6 +166,7 @@ function SettingsPageContent({ user, updateProfileInfo, logout }) {
               max={300}
               step={25}
               value={dailyGoalXp}
+              aria-valuetext={`${dailyGoalXp} XP daily goal`}
               onChange={(e) => updateSettings({ dailyGoalXp: Number(e.target.value) })}
               className="w-full accent-indigo-600"
             />
@@ -175,6 +183,11 @@ function SettingsPageContent({ user, updateProfileInfo, logout }) {
                 'Save Account Changes'
               )}
             </GameButton>
+            {savedFlag && (
+              <span role="status" className="font-heading text-xs font-bold text-teal-700">
+                Account profile updated for {displayName.trim() || user?.displayName || 'Explorer'}.
+              </span>
+            )}
             <span className="text-xs text-slate-500">
               Demo Email: <strong>{user?.email || ''}</strong>
             </span>
@@ -207,27 +220,42 @@ function SettingsPageContent({ user, updateProfileInfo, logout }) {
           <h2 className="font-heading text-lg font-extrabold text-indigo-950">
             Preferences, Privacy &amp; Accessibility
           </h2>
-          <button
-            type="button"
-            onClick={() => {
-              updateSettings({
-                largerText: false,
-                dyslexiaFont: false,
-                reducedMotion: false,
-                highContrast: false,
-                soundEnabled: true,
-                musicEnabled: true,
-                remindersEnabled: true,
-                leaderboardVisible: true,
-                friendsEnabled: true,
-                themeMode: 'light',
-              });
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1.5 font-heading text-xs font-bold text-indigo-800 hover:bg-indigo-100"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Restore Defaults
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {defaultsRestoredFlag && (
+              <span role="status" className="font-heading text-xs font-bold text-teal-700">
+                Default preferences restored!
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                updateSettings({
+                  largerText: false,
+                  dyslexiaFont: false,
+                  reducedMotion: false,
+                  highContrast: false,
+                  soundEnabled: true,
+                  musicEnabled: true,
+                  remindersEnabled: true,
+                  leaderboardVisible: true,
+                  friendsEnabled: true,
+                  themeMode: 'light',
+                });
+                setDefaultsRestoredFlag(true);
+                if (restoredTimerRef.current !== null) {
+                  window.clearTimeout(restoredTimerRef.current);
+                }
+                restoredTimerRef.current = window.setTimeout(() => {
+                  restoredTimerRef.current = null;
+                  setDefaultsRestoredFlag(false);
+                }, 2200);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1.5 font-heading text-xs font-bold text-indigo-800 hover:bg-indigo-100"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Restore Defaults
+            </button>
+          </div>
         </div>
 
         <div className="space-y-3">
@@ -269,8 +297,8 @@ function SettingsPageContent({ user, updateProfileInfo, logout }) {
             },
             {
               key: 'musicEnabled',
-              label: 'Background Focus Ambience (Demo Toggle)',
-              desc: 'Soft study focus ambience setting.',
+              label: 'Background Focus Ambience (Silent in v1)',
+              desc: 'Saved preference toggle — prototype audio stays muted during navigation.',
               icon: Music,
               value: Boolean(settings.musicEnabled),
             },
@@ -316,15 +344,15 @@ function SettingsPageContent({ user, updateProfileInfo, logout }) {
                   type="button"
                   role="switch"
                   aria-checked={item.value}
+                  aria-label={item.label}
                   onClick={() => {
                     const nextVal = !item.value;
                     updateSettings({ [item.key]: nextVal });
                   }}
-                  className={`min-h-[36px] min-w-[74px] rounded-full px-3 font-heading text-xs font-extrabold transition ${
-                    item.value
+                  className={`min-h-[36px] min-w-[74px] rounded-full px-3 font-heading text-xs font-extrabold transition ${item.value
                       ? 'bg-teal-600 text-white shadow'
                       : 'bg-slate-200 text-slate-600'
-                  }`}
+                    }`}
                 >
                   {item.value ? 'ON' : 'OFF'}
                 </button>
@@ -350,26 +378,26 @@ function SettingsPageContent({ user, updateProfileInfo, logout }) {
               </div>
             </div>
 
-            <div className="inline-flex rounded-full border border-indigo-200 bg-white p-1">
+            <div className="inline-flex rounded-full border border-indigo-200 bg-white p-1" role="group" aria-label="Color theme mode">
               <button
                 type="button"
+                aria-pressed={settings.themeMode === 'light'}
                 onClick={() => updateSettings({ themeMode: 'light' })}
-                className={`rounded-full px-3.5 py-1 font-heading text-xs font-bold ${
-                  settings.themeMode === 'light'
+                className={`rounded-full px-3.5 py-1 font-heading text-xs font-bold ${settings.themeMode === 'light'
                     ? 'bg-indigo-600 text-white'
                     : 'text-slate-600'
-                }`}
+                  }`}
               >
                 Light
               </button>
               <button
                 type="button"
+                aria-pressed={settings.themeMode === 'dark'}
                 onClick={() => updateSettings({ themeMode: 'dark' })}
-                className={`rounded-full px-3.5 py-1 font-heading text-xs font-bold ${
-                  settings.themeMode === 'dark'
+                className={`rounded-full px-3.5 py-1 font-heading text-xs font-bold ${settings.themeMode === 'dark'
                     ? 'bg-indigo-600 text-white'
                     : 'text-slate-600'
-                }`}
+                  }`}
               >
                 Dark
               </button>
@@ -388,15 +416,40 @@ function SettingsPageContent({ user, updateProfileInfo, logout }) {
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           <GameButton variant="teal" size="md" onClick={simulateNextDay}>
             <CalendarClock className="h-4 w-4" />
             Simulate Next Day (Dev QA)
           </GameButton>
-          <GameButton variant="outline" size="md" onClick={resetDemo}>
-            <RotateCcw className="h-4 w-4" />
-            Reset Demo Progress
-          </GameButton>
+          {!confirmReset ? (
+            <GameButton variant="outline" size="md" onClick={() => setConfirmReset(true)}>
+              <RotateCcw className="h-4 w-4" />
+              Reset Demo Progress
+            </GameButton>
+          ) : (
+            <div
+              role="region"
+              aria-label="Confirm demo progress reset"
+              className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3 py-2"
+            >
+              <span className="font-heading text-xs font-bold text-rose-900">
+                Reset XP, coins &amp; lessons for this account?
+              </span>
+              <GameButton
+                variant="coral"
+                size="sm"
+                onClick={() => {
+                  resetDemo();
+                  setConfirmReset(false);
+                }}
+              >
+                Confirm Reset
+              </GameButton>
+              <GameButton variant="outline" size="sm" onClick={() => setConfirmReset(false)}>
+                Cancel
+              </GameButton>
+            </div>
+          )}
           <GameButton variant="coral" size="md" onClick={handleLogout}>
             <LogOut className="h-4 w-4" />
             Logout to Sign-In Page

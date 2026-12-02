@@ -49,6 +49,7 @@ function AskDexDrawer({ onClose }) {
   const pendingTimeoutRef = useRef(null);
   const isRequestInFlightRef = useRef(false);
   const isMountedRef = useRef(true);
+  const drawerBottomRef = useRef(null);
   const latestGuardRef = useRef({
     aiEnabled: Boolean(parentControls.aiEnabled),
     credits: AI_DAILY_CREDITS,
@@ -105,6 +106,12 @@ function AskDexDrawer({ onClose }) {
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
+  useEffect(() => {
+    if (typeof drawerBottomRef.current?.scrollIntoView === 'function') {
+      drawerBottomRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [tutorMessages.length, isTyping]);
+
   const handleSend = (text) => {
     const trimmed = String(text || '').trim();
     if (
@@ -143,7 +150,7 @@ function AskDexDrawer({ onClose }) {
           if (isMountedRef.current) {
             setAiError(
               result.error ||
-                'Could not process that question. No AI credit was deducted.'
+              'Could not process that question. No AI credit was deducted.'
             );
           }
           return;
@@ -155,7 +162,7 @@ function AskDexDrawer({ onClose }) {
         if (isMountedRef.current) {
           setAiError(
             err?.message ||
-              'Something went wrong asking Dex. No AI credit was deducted—please try again.'
+            'Something went wrong asking Dex. No AI credit was deducted—please try again.'
           );
         }
       } finally {
@@ -224,7 +231,7 @@ function AskDexDrawer({ onClose }) {
               Dex ({bandMeta.label} Guide)
             </span>
             <p>
-              Hi {user?.displayName || 'Explorer'}! Ask any CBSE concept question in {bandMeta.classesRange}. Note: Simulated response templates are used in v1 (no live LLM API).
+              Hi {user?.displayName || 'Explorer'}! Ask any K–12 concept question in {bandMeta.classesRange}. Note: Simulated response templates are used in v1 (no live LLM API).
             </p>
           </div>
 
@@ -236,11 +243,10 @@ function AskDexDrawer({ onClose }) {
                 className={`flex flex-col ${msg.sender === 'student' ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
-                    msg.sender === 'student'
+                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${msg.sender === 'student'
                       ? 'bg-indigo-600 text-white'
                       : 'border border-teal-200 bg-white text-slate-700'
-                  }`}
+                    }`}
                 >
                   {msg.text}
                 </div>
@@ -265,6 +271,7 @@ function AskDexDrawer({ onClose }) {
               Dex is thinking...
             </div>
           )}
+          <div ref={drawerBottomRef} aria-hidden="true" />
         </div>
 
         {/* Chips & Input */}

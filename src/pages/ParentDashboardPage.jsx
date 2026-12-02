@@ -13,7 +13,8 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useGame } from '../context/useGame';
 import { AI_DAILY_CREDITS, GRADE_BANDS } from '../data/levels';
-import { ALL_JOURNEY_NODES, LEARNING_WORLDS } from '../data/worlds';
+import { ALL_PLAYABLE_NODES } from '../data/lessons';
+import { LEARNING_WORLDS } from '../data/worlds';
 import { WeeklyXpBarChart } from '../components/charts/ProgressCharts';
 import GameButton from '../components/common/GameButton';
 import { FoundationSectionBuddy } from '../components/foundation/FoundationAnimalSquad';
@@ -26,7 +27,9 @@ function ParentDashboardContent({ user }) {
     progressMetrics,
     parentControls,
     updateParentControls,
-    reportedAiIds,
+    reportedAiIds = [],
+    tutorMessages = [],
+    resolveReportedAi,
     weeklyProgress = [],
     weeklyStudyMinutes = 0,
     accuracyStats = { avgAccuracy: null, hasData: false },
@@ -35,15 +38,35 @@ function ParentDashboardContent({ user }) {
   const [pinInput, setPinInput] = useState('');
   const [unlocked, setUnlocked] = useState(false);
   const [pinError, setPinError] = useState('');
+  const [newPinInput, setNewPinInput] = useState('');
+  const [pinSaveStatus, setPinSaveStatus] = useState('');
+
+  const activePin = parentControls.pin || '1234';
 
   const handleUnlock = (e) => {
     e.preventDefault();
-    if (pinInput.trim() === (parentControls.pin || '1234')) {
+    if (pinInput.trim() === activePin) {
       setUnlocked(true);
       setPinError('');
     } else {
-      setPinError('Incorrect Parent PIN. Prototype demo PIN is 1234.');
+      setPinError(
+        activePin === '1234'
+          ? 'Incorrect Parent PIN. Prototype demo PIN is 1234.'
+          : 'Incorrect Parent PIN. Please check your updated 4-digit PIN.'
+      );
     }
+  };
+
+  const handleSavePin = (e) => {
+    e.preventDefault();
+    const cleaned = newPinInput.trim();
+    if (!/^\d{4}$/.test(cleaned)) {
+      setPinSaveStatus('Please enter exactly 4 numeric digits.');
+      return;
+    }
+    updateParentControls({ pin: cleaned });
+    setNewPinInput('');
+    setPinSaveStatus('Parent PIN updated!');
   };
 
   if (!unlocked) {
@@ -59,21 +82,31 @@ function ParentDashboardContent({ user }) {
           Enter Parent PIN to inspect {user?.displayName}&apos;s weekly progress, weak topics, and safety controls.
         </p>
         <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
-          Demo PIN for evaluation: <code>1234</code>
+          {activePin === '1234' ? (
+            <>
+              Demo PIN for evaluation: <code>1234</code>
+            </>
+          ) : (
+            'Custom 4-digit Parent PIN active'
+          )}
         </p>
 
         <form onSubmit={handleUnlock} className="mt-5 space-y-3">
           <input
+            id="parent-pin-input"
             type="password"
             inputMode="numeric"
+            autoComplete="off"
             value={pinInput}
             onChange={(e) => setPinInput(e.target.value)}
             placeholder="Enter 4-digit PIN (1234)"
             aria-label="Parent PIN"
+            aria-invalid={Boolean(pinError)}
+            aria-describedby={pinError ? 'parent-pin-error' : undefined}
             className="min-h-[46px] w-full rounded-2xl border-2 border-indigo-100 bg-slate-50 px-4 text-center font-heading text-lg font-extrabold tracking-widest text-indigo-950 focus:border-indigo-500 focus:outline-none"
           />
           {pinError && (
-            <p className="text-xs font-bold text-rose-600" role="alert">
+            <p id="parent-pin-error" className="text-xs font-bold text-rose-600" role="alert">
               {pinError}
             </p>
           )}
@@ -97,7 +130,7 @@ function ParentDashboardContent({ user }) {
   const weakAreas = lessonVals
     .filter(([, meta]) => Number(meta.accuracy) < 85)
     .map(([id, meta]) => {
-      const node = ALL_JOURNEY_NODES.find((n) => n.id === id);
+      const node = ALL_PLAYABLE_NODES.find((n) => n.id === id);
       return {
         title: node?.title || id,
         subject: node?.subject || 'Core Topic',
@@ -219,9 +252,33 @@ function ParentDashboardContent({ user }) {
           </div>
 
           {reportedAiIds.length > 0 && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-800">
-              <Flag className="mr-1 inline h-4 w-4" />
-              {reportedAiIds.length} AI Tutor answer(s) flagged by student for parent review.
+            <div className="space-y-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900">
+              <p className="font-heading font-extrabold text-rose-800">
+                <Flag className="mr-1 inline h-4 w-4" />
+                {reportedAiIds.length} Flagged AI Tutor Answer{reportedAiIds.length === 1 ? '' : 's'}
+              </p>
+              <div className="space-y-2">
+                {reportedAiIds.map((msgId) => {
+                  const found = tutorMessages.find((m) => m.id === msgId);
+                  return (
+                    <div
+                      key={msgId}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-white p-2.5 text-indigo-950"
+                    >
+                      <span className="max-w-md text-xs">
+                        {found?.text || `Message ID: ${msgId}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => resolveReportedAi(msgId)}
+                        className="rounded-full bg-teal-600 px-3 py-1 font-heading text-[11px] font-bold text-white hover:bg-teal-700"
+                      >
+                        Mark Reviewed
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>
@@ -269,12 +326,12 @@ function ParentDashboardContent({ user }) {
                 type="button"
                 role="switch"
                 aria-checked={ctrl.val}
+                aria-label={ctrl.title}
                 onClick={() => updateParentControls({ [ctrl.key]: !ctrl.val })}
-                className={`min-h-[36px] min-w-[74px] rounded-full px-3 font-heading text-xs font-extrabold transition ${
-                  ctrl.val
+                className={`min-h-[36px] min-w-[74px] rounded-full px-3 font-heading text-xs font-extrabold transition ${ctrl.val
                     ? 'bg-teal-600 text-white shadow'
                     : 'bg-slate-200 text-slate-600'
-                }`}
+                  }`}
               >
                 {ctrl.val ? 'ON' : 'OFF'}
               </button>
@@ -298,12 +355,53 @@ function ParentDashboardContent({ user }) {
               max={500}
               step={25}
               value={parentControls.storeSpendingLimit}
+              aria-valuetext={`${parentControls.storeSpendingLimit} DEX Coins maximum item price`}
               onChange={(e) =>
                 updateParentControls({ storeSpendingLimit: Number(e.target.value) })
               }
               className="mt-2 w-full accent-indigo-600"
             />
           </div>
+
+          <form
+            onSubmit={handleSavePin}
+            className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
+          >
+            <label
+              htmlFor="parent-pin-edit"
+              className="block font-heading text-sm font-bold text-indigo-950"
+            >
+              Change Parent Gate PIN (4 Digits)
+            </label>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Current PIN applies strictly to this learner account&apos;s Parent Gate.
+            </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <input
+                id="parent-pin-edit"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                autoComplete="new-password"
+                value={newPinInput}
+                onChange={(e) => setNewPinInput(e.target.value)}
+                placeholder="New 4-digit PIN"
+                className="min-h-[40px] w-40 rounded-xl border-2 border-indigo-100 bg-white px-3 text-sm font-bold tracking-widest text-indigo-950 focus:border-indigo-500 focus:outline-none"
+              />
+              <GameButton type="submit" variant="primary" size="sm">
+                Update PIN
+              </GameButton>
+              {pinSaveStatus && (
+                <span
+                  role="status"
+                  className={`text-xs font-bold ${pinSaveStatus.includes('updated') ? 'text-teal-700' : 'text-rose-600'
+                    }`}
+                >
+                  {pinSaveStatus}
+                </span>
+              )}
+            </div>
+          </form>
         </section>
       </div>
     </div>

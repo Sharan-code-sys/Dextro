@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Copy, Flame, HandHeart, Lock, ShieldCheck, Swords, UserPlus, Users, X } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
@@ -19,7 +19,17 @@ function FriendsPage() {
     parentControls,
     getLeaderboardData,
   } = useGame();
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('idle'); // 'idle' | 'copied' | 'error'
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const friendBoard = getLeaderboardData('friends');
 
@@ -59,14 +69,23 @@ function FriendsPage() {
   const friends = DEMO_LEADERBOARD_USERS.filter((u) => u.isFriend && u.band === band);
   const inviteCode = `DEXTRO-${user.avatarInitials}-2026`;
 
-  const handleCopyInvite = () => {
-    try {
-      navigator.clipboard?.writeText(inviteCode);
-    } catch {
-      // Ignore clipboard permission errors
+  const handleCopyInvite = async () => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
     }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2200);
+    try {
+      if (!navigator?.clipboard?.writeText) {
+        throw new Error('Clipboard unavailable');
+      }
+      await navigator.clipboard.writeText(inviteCode);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('error');
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopyStatus('idle');
+    }, 2200);
   };
 
   return (
@@ -150,11 +169,10 @@ function FriendsPage() {
                   <button
                     type="button"
                     onClick={() => cheerFriend(friend.id, friend.handle)}
-                    className={`dx-3d-btn mt-4 inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full font-heading text-xs font-extrabold transition ${
-                      cheered
+                    className={`dx-3d-btn mt-4 inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full font-heading text-xs font-extrabold transition ${cheered
                         ? 'border-b-teal-800 bg-teal-600 text-white'
                         : 'border border-teal-200 border-b-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100'
-                    }`}
+                      }`}
                   >
                     <HandHeart className="h-4 w-4" />
                     {cheered ? 'High-Fived! ✓' : 'Send High-Five'}
@@ -171,60 +189,76 @@ function FriendsPage() {
               Challenge Invitations
             </h2>
             <div className="space-y-3">
-              {challengeInvites.map((invite) => (
-                <div
-                  key={invite.id}
-                  className="dx-surface-card dx-card-lift flex flex-wrap items-center justify-between gap-3 rounded-3xl border-2 border-indigo-100 bg-white p-4 shadow-sm"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-purple-600 font-heading text-xs font-extrabold text-white shadow">
-                      {invite.avatar}
-                    </span>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full bg-indigo-100 px-2 py-0.5 font-heading text-[10px] font-extrabold uppercase text-indigo-800">
-                          VS Duel
-                        </span>
-                        <p className="font-heading text-sm font-extrabold text-indigo-950">
-                          {invite.from}
-                        </p>
-                      </div>
-                      <p className="mt-0.5 text-xs text-slate-600">{invite.title}</p>
-                    </div>
-                  </div>
-
-                  {invite.status === 'pending' ? (
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => respondChallenge(invite.id, 'accepted')}
-                        className="dx-3d-btn inline-flex min-h-[38px] items-center gap-1 rounded-full border-b-2 border-teal-800 bg-teal-600 px-4 py-1.5 font-heading text-xs font-extrabold text-white hover:bg-teal-700"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        Accept
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => respondChallenge(invite.id, 'declined')}
-                        className="inline-flex min-h-[38px] items-center gap-1 rounded-full border-2 border-slate-200 bg-white px-4 py-1.5 font-heading text-xs font-bold text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                        Decline
-                      </button>
-                    </div>
-                  ) : (
-                    <span
-                      className={`rounded-full px-3.5 py-1.5 font-heading text-xs font-extrabold ${
-                        invite.status === 'accepted'
-                          ? 'bg-teal-100 text-teal-800'
-                          : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {invite.status === 'accepted' ? 'Accepted ✓' : 'Declined'}
-                    </span>
-                  )}
+              {challengeInvites.length === 0 ? (
+                <div className="rounded-3xl border border-indigo-100 bg-white p-5 text-center text-xs text-slate-600 shadow-xs">
+                  <p className="font-heading font-bold text-indigo-950">No pending challenge invites</p>
+                  <p className="mt-1">Check back soon or share your friend code on the right to team up!</p>
                 </div>
-              ))}
+              ) : (
+                challengeInvites.map((invite) => (
+                  <div
+                    key={invite.id}
+                    className="dx-surface-card dx-card-lift flex flex-wrap items-center justify-between gap-3 rounded-3xl border-2 border-indigo-100 bg-white p-4 shadow-sm"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-purple-600 font-heading text-xs font-extrabold text-white shadow">
+                        {invite.avatar}
+                      </span>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full bg-indigo-100 px-2 py-0.5 font-heading text-[10px] font-extrabold uppercase text-indigo-800">
+                            VS Duel
+                          </span>
+                          <p className="font-heading text-sm font-extrabold text-indigo-950">
+                            {invite.from}
+                          </p>
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-600">{invite.title}</p>
+                      </div>
+                    </div>
+
+                    {invite.status === 'pending' ? (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => respondChallenge(invite.id, 'accepted')}
+                          className="dx-3d-btn inline-flex min-h-[38px] items-center gap-1 rounded-full border-b-2 border-teal-800 bg-teal-600 px-4 py-1.5 font-heading text-xs font-extrabold text-white hover:bg-teal-700"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => respondChallenge(invite.id, 'declined')}
+                          className="inline-flex min-h-[38px] items-center gap-1 rounded-full border-2 border-slate-200 bg-white px-4 py-1.5 font-heading text-xs font-bold text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          Decline
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-3.5 py-1.5 font-heading text-xs font-extrabold ${invite.status === 'accepted'
+                              ? 'bg-teal-100 text-teal-800'
+                              : 'bg-slate-200 text-slate-600'
+                            }`}
+                        >
+                          {invite.status === 'accepted' ? 'Accepted ✓' : 'Declined'}
+                        </span>
+                        {invite.status === 'accepted' && (
+                          <Link
+                            to="/practice"
+                            className="rounded-full bg-indigo-50 px-3 py-1.5 font-heading text-xs font-bold text-indigo-800 hover:bg-indigo-100"
+                          >
+                            Play Challenge →
+                          </Link>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </section>
@@ -249,10 +283,19 @@ function FriendsPage() {
                 onClick={handleCopyInvite}
                 className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-3 py-1 font-heading text-xs font-bold text-white"
               >
-                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? 'Copied!' : 'Copy'}
+                {copyStatus === 'copied' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copyStatus === 'copied'
+                  ? 'Copied!'
+                  : copyStatus === 'error'
+                    ? 'Select & Copy'
+                    : 'Copy'}
               </button>
             </div>
+            {copyStatus === 'error' && (
+              <p role="status" className="mt-2 text-[11px] font-semibold text-rose-700">
+                Browser blocked clipboard access — select code above manually.
+              </p>
+            )}
           </section>
 
           <section className="dx-surface-card rounded-3xl border border-indigo-100 bg-white p-5 shadow-md">

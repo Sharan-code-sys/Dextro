@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Award, CheckCircle2, Sparkles, X } from 'lucide-react';
 import { GameContext } from '../../context/useGame';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { playSoundEffect } from '../../utils/soundEffects';
 import ConfettiBurst from './ConfettiBurst';
 import DexMascot from './DexMascot';
@@ -11,6 +12,13 @@ function AchievementUnlockModal({ achievement, onClose, soundEnabled }) {
   const gameCtx = useContext(GameContext);
   const resolvedSoundEnabled = Boolean(soundEnabled ?? gameCtx?.settings?.soundEnabled);
   const playedIdRef = useRef(null);
+  const closeBtnRef = useRef(null);
+
+  useDialogA11y({
+    isOpen: Boolean(achievement),
+    onClose,
+    focusRef: closeBtnRef,
+  });
 
   useEffect(() => {
     const id = achievement?.id || null;
@@ -36,6 +44,9 @@ function AchievementUnlockModal({ achievement, onClose, soundEnabled }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="dx-ach-unlock-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose?.();
+          }}
         >
           <motion.div
             initial={{ scale: 0.84, y: 24, opacity: 0 }}
@@ -46,6 +57,7 @@ function AchievementUnlockModal({ achievement, onClose, soundEnabled }) {
           >
             <ConfettiBurst active />
             <button
+              ref={closeBtnRef}
               type="button"
               onClick={onClose}
               aria-label="Close achievement celebration"

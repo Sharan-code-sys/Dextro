@@ -90,12 +90,15 @@ function AiTutorPage() {
   } = useGame();
 
   const [topicInput, setTopicInput] = useState('');
+  const [helperNotice, setHelperNotice] = useState('');
   const [isThinking, setIsThinking] = useState(false);
   const [aiError, setAiError] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const pendingTimeoutRef = useRef(null);
   const isRequestInFlightRef = useRef(false);
   const isMountedRef = useRef(true);
+  const inputRef = useRef(null);
+  const chatBottomRef = useRef(null);
   const latestGuardRef = useRef({
     aiEnabled: Boolean(parentControls.aiEnabled),
     credits: AI_DAILY_CREDITS,
@@ -141,6 +144,12 @@ function AiTutorPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof chatBottomRef.current?.scrollIntoView === 'function') {
+      chatBottomRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [tutorMessages.length, isThinking]);
+
   const band = user?.band || 'foundation';
   const bandMeta = GRADE_BANDS[band] || GRADE_BANDS.foundation;
   const starters = BAND_STARTERS[band] || BAND_STARTERS.foundation;
@@ -183,7 +192,7 @@ function AiTutorPage() {
           if (isMountedRef.current) {
             setAiError(
               result.error ||
-                'Could not process that question. No AI credit was deducted.'
+              'Could not process that question. No AI credit was deducted.'
             );
           }
           return;
@@ -195,7 +204,7 @@ function AiTutorPage() {
         if (isMountedRef.current) {
           setAiError(
             err?.message ||
-              'Something went wrong asking Dex. No AI credit was deducted—please try again.'
+            'Something went wrong asking Dex. No AI credit was deducted—please try again.'
           );
         }
       } finally {
@@ -243,11 +252,10 @@ function AiTutorPage() {
                 {Array.from({ length: AI_DAILY_CREDITS }).map((_, idx) => (
                   <span
                     key={idx}
-                    className={`h-3 w-4 rounded-sm transition-all ${
-                      idx < effectiveCredits
+                    className={`h-3 w-4 rounded-sm transition-all ${idx < effectiveCredits
                         ? 'bg-gradient-to-t from-teal-500 to-emerald-400 shadow-2xs'
                         : 'bg-slate-200'
-                    }`}
+                      }`}
                   />
                 ))}
               </div>
@@ -283,6 +291,11 @@ function AiTutorPage() {
           <p className="mt-1 text-sm text-slate-600">
             Visit the Parent Dashboard to re-enable AI study hints and examples.
           </p>
+          <div className="mt-5 flex justify-center">
+            <GameButton to="/parent" variant="primary" size="md">
+              Open Parent Dashboard
+            </GameButton>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -295,7 +308,7 @@ function AiTutorPage() {
                   Dex AI Study Tutor ({bandMeta.tone})
                 </p>
                 <p>
-                  Hello {user?.displayName}! Ask a Science or Maths question, or use the 4 guided study buttons to simplify any topic step by step.
+                  Hello {user?.displayName}! Ask any Maths, Science, English, Social Science, or Computing question, or use the 4 guided study buttons to simplify any topic step by step.
                 </p>
               </div>
 
@@ -346,6 +359,7 @@ function AiTutorPage() {
                   Dex is drafting a clear explanation...
                 </div>
               )}
+              <div ref={chatBottomRef} aria-hidden="true" />
             </div>
 
             {/* Study Action Buttons + Input */}
@@ -358,6 +372,14 @@ function AiTutorPage() {
                   {aiError}
                 </div>
               )}
+              {helperNotice && !aiError && (
+                <div
+                  role="status"
+                  className="mb-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-900"
+                >
+                  {helperNotice}
+                </div>
+              )}
 
               <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {STUDY_MODES.map((m) => {
@@ -367,11 +389,17 @@ function AiTutorPage() {
                       key={m.id}
                       type="button"
                       disabled={isThinking || effectiveCredits <= 0}
-                      onClick={() =>
-                        sendToDex(
-                          `${m.template}${topicInput.trim() || starters[0]}`
-                        )
-                      }
+                      onClick={() => {
+                        const typed = topicInput.trim();
+                        if (!typed) {
+                          setTopicInput(m.template);
+                          setHelperNotice('Added study template below — add your topic and click ASK (0 credits spent yet)!');
+                          inputRef.current?.focus();
+                          return;
+                        }
+                        setHelperNotice('');
+                        sendToDex(typed.startsWith(m.template) ? typed : `${m.template}${typed}`);
+                      }}
                       className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl border border-teal-200 bg-teal-50/80 px-3 py-2 font-heading text-xs font-bold text-teal-900 transition hover:bg-teal-100 disabled:opacity-50"
                     >
                       <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -384,11 +412,13 @@ function AiTutorPage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
+                  setHelperNotice('');
                   sendToDex(topicInput);
                 }}
                 className="flex gap-2"
               >
                 <input
+                  ref={inputRef}
                   type="text"
                   value={topicInput}
                   disabled={effectiveCredits <= 0}

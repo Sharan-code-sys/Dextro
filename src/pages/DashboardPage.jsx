@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useGame } from '../context/useGame';
-import { GRADE_BANDS, REWARD_TABLE } from '../data/levels';
+import { DAILY_COIN_CAP, GRADE_BANDS, REWARD_TABLE } from '../data/levels';
 import { pickQuote } from '../data/quotes';
 import { LEARNING_WORLDS } from '../data/worlds';
 import CoinBadge from '../components/common/CoinBadge';
@@ -76,19 +76,38 @@ function DashboardPage() {
 
   const goalPct = Math.min(100, Math.round((sessionXp / Math.max(1, dailyGoalXp)) * 100));
 
+  const subjectLower = String(nextNode?.subject || '').toLowerCase();
+  const nextArtKey = subjectLower.includes('physics')
+    ? 'physics'
+    : subjectLower.includes('science') ||
+      subjectLower.includes('biology') ||
+      subjectLower.includes('chem') ||
+      subjectLower.includes('evs')
+      ? 'science'
+      : subjectLower.includes('english') ||
+        subjectLower.includes('social') ||
+        subjectLower.includes('history') ||
+        subjectLower.includes('grammar') ||
+        subjectLower.includes('story')
+        ? 'story'
+        : subjectLower.includes('computer') ||
+          subjectLower.includes('logic') ||
+          subjectLower.includes('coding')
+          ? 'logic'
+          : 'math';
+
   return (
     <div className="space-y-6">
       {/* Cyber Kids Hero Progress Card with Falling 3D Gold Coins */}
       <motion.section
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className={`relative overflow-hidden rounded-[32px] border-2 p-6 text-white shadow-2xl sm:p-8 ${
-          band === 'foundation'
+        className={`relative overflow-hidden rounded-[32px] border-2 p-6 text-white shadow-2xl sm:p-8 ${band === 'foundation'
             ? 'border-amber-300/70 bg-gradient-to-br from-[#2b399f] via-[#5b21b6] to-[#0d9488]'
             : band === 'explorer'
               ? 'border-teal-300/40 bg-gradient-to-br from-[#1e2970] via-[#3730a3] to-[#0f766e]'
               : 'border-indigo-300/35 bg-gradient-to-br from-[#172059] via-[#1e2970] to-[#134e4a]'
-        }`}
+          }`}
       >
         {/* Falling 3D Coins Decoration */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -112,11 +131,9 @@ function DashboardPage() {
           <div className="lg:col-span-8">
             <div className="flex flex-wrap items-center gap-3">
               <span
-                className={`inline-flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br ${
-                  equipped?.skin || 'from-amber-400 to-orange-500'
-                } font-heading text-base font-extrabold text-white shadow-lg ${
-                  equipped?.frame || 'ring-2 ring-white/50'
-                }`}
+                className={`inline-flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br ${equipped?.skin || 'from-amber-400 to-orange-500'
+                  } font-heading text-base font-extrabold text-white shadow-lg ${equipped?.frame || 'ring-2 ring-white/50'
+                  }`}
               >
                 {user?.avatarInitials || 'DX'}
               </span>
@@ -160,14 +177,21 @@ function DashboardPage() {
                     {sessionXp} / {dailyGoalXp} XP ({goalPct}%)
                   </span>
                 </div>
-                <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-teal-100 p-0.5">
+                <div
+                  role="progressbar"
+                  aria-label="Daily learning goal progress"
+                  aria-valuenow={goalPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="mt-2 h-3 w-full overflow-hidden rounded-full bg-teal-100 p-0.5"
+                >
                   <div
                     style={{ width: `${goalPct}%` }}
                     className="h-full rounded-full bg-gradient-to-r from-teal-500 to-cyan-500 transition-all"
                   />
                 </div>
                 <p className="mt-1.5 text-[11px] font-semibold text-slate-500">
-                  Today&apos;s DEX Coins: <strong className="text-amber-700">{coinsEarnedToday}/50</strong> daily cap
+                  Today&apos;s DEX Coins: <strong className="text-amber-700">{coinsEarnedToday}/{DAILY_COIN_CAP}</strong> daily cap
                 </p>
               </div>
             </div>
@@ -282,7 +306,7 @@ function DashboardPage() {
                 {currentWorld.description}
               </p>
             </div>
-            <SubjectCharacterArt artKey="math" size={56} />
+            <SubjectCharacterArt artKey={nextArtKey} size={56} />
           </div>
 
           <div className="mt-3.5">
@@ -292,9 +316,16 @@ function DashboardPage() {
                 {worldDoneCount} / {worldTotalCount} Nodes ({worldPct}%)
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-teal-100 p-0.5">
+            <div
+              role="progressbar"
+              aria-label="World mastery progress"
+              aria-valuenow={worldPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="h-2.5 w-full overflow-hidden rounded-full bg-teal-100 p-0.5"
+            >
               <div
-                style={{ width: `${Math.max(4, worldPct)}%` }}
+                style={{ width: `${worldPct === 0 ? 0 : Math.max(4, worldPct)}%` }}
                 className="h-full rounded-full bg-gradient-to-r from-teal-500 to-cyan-500 transition-all"
               />
             </div>
@@ -345,57 +376,65 @@ function DashboardPage() {
           </div>
 
           <div className="space-y-3">
-            {challengeInvites.map((invite) => (
-              <div
-                key={invite.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-slate-50/80 p-3.5"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-purple-600 font-heading text-xs font-extrabold text-white">
-                    {invite.avatar}
-                  </span>
-                  <div>
-                    <p className="font-heading text-xs font-extrabold text-indigo-950">
-                      {invite.from}
-                    </p>
-                    <p className="text-xs text-slate-600">{invite.title}</p>
-                  </div>
-                </div>
-
-                {invite.status === 'pending' ? (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => respondChallenge(invite.id, 'accepted')}
-                      aria-label={`Accept challenge from ${invite.from}`}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-teal-600 px-3 py-1 font-heading text-xs font-bold text-white hover:bg-teal-700"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      Accept
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => respondChallenge(invite.id, 'declined')}
-                      aria-label={`Decline challenge from ${invite.from}`}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1 font-heading text-xs font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      Decline
-                    </button>
-                  </div>
-                ) : (
-                  <span
-                    className={`rounded-full px-3 py-1 font-heading text-xs font-extrabold ${
-                      invite.status === 'accepted'
-                        ? 'bg-teal-100 text-teal-800'
-                        : 'bg-slate-200 text-slate-600'
-                    }`}
-                  >
-                    {invite.status === 'accepted' ? 'Accepted ✓' : 'Declined'}
-                  </span>
-                )}
+            {challengeInvites.length === 0 ? (
+              <div className="rounded-2xl border border-indigo-100 bg-slate-50/80 p-4 text-center text-xs text-slate-600">
+                <p className="font-heading font-bold text-indigo-950">No challenge invites yet</p>
+                <p className="mt-1">
+                  Visit Study Friends to cheer on classmates or send a friendly quiz challenge!
+                </p>
               </div>
-            ))}
+            ) : (
+              challengeInvites.map((invite) => (
+                <div
+                  key={invite.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-slate-50/80 p-3.5"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-purple-600 font-heading text-xs font-extrabold text-white">
+                      {invite.avatar}
+                    </span>
+                    <div>
+                      <p className="font-heading text-xs font-extrabold text-indigo-950">
+                        {invite.from}
+                      </p>
+                      <p className="text-xs text-slate-600">{invite.title}</p>
+                    </div>
+                  </div>
+
+                  {invite.status === 'pending' ? (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => respondChallenge(invite.id, 'accepted')}
+                        aria-label={`Accept challenge from ${invite.from}`}
+                        className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-teal-600 px-3 py-1 font-heading text-xs font-bold text-white hover:bg-teal-700"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Accept
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => respondChallenge(invite.id, 'declined')}
+                        aria-label={`Decline challenge from ${invite.from}`}
+                        className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1 font-heading text-xs font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        Decline
+                      </button>
+                    </div>
+                  ) : (
+                    <span
+                      className={`rounded-full px-3 py-1 font-heading text-xs font-extrabold ${invite.status === 'accepted'
+                          ? 'bg-teal-100 text-teal-800'
+                          : 'bg-slate-200 text-slate-600'
+                        }`}
+                    >
+                      {invite.status === 'accepted' ? 'Accepted ✓' : 'Declined'}
+                    </span>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         </section>
       </div>

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowUpDown,
@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../context/useAuth';
 import { useGame } from '../context/useGame';
 import { STORE_ITEMS } from '../data/rewards';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { playSoundEffect } from '../utils/soundEffects';
 import CoinBadge from '../components/common/CoinBadge';
 import GameButton from '../components/common/GameButton';
@@ -36,7 +37,7 @@ const CATEGORIES = [
 const isConsumableItem = (item) =>
   Boolean(
     item &&
-      (item.consumable || item.effectType === 'streak_freeze' || item.equipType === 'freeze')
+    (item.consumable || item.effectType === 'streak_freeze' || item.equipType === 'freeze')
   );
 
 function StorePage() {
@@ -58,6 +59,19 @@ function StorePage() {
   const [confirmItem, setConfirmItem] = useState(null);
   const [isSubmittingPurchase, setIsSubmittingPurchase] = useState(false);
   const purchaseLockRef = useRef(false);
+  const confirmCloseBtnRef = useRef(null);
+
+  const closePurchaseConfirm = useCallback(() => {
+    purchaseLockRef.current = false;
+    setIsSubmittingPurchase(false);
+    setConfirmItem(null);
+  }, []);
+
+  useDialogA11y({
+    isOpen: Boolean(confirmItem),
+    onClose: closePurchaseConfirm,
+    focusRef: confirmCloseBtnRef,
+  });
 
   const visibleItems = useMemo(() => {
     const base =
@@ -128,12 +142,6 @@ function StorePage() {
     purchaseLockRef.current = false;
     setIsSubmittingPurchase(false);
     setConfirmItem(item);
-  };
-
-  const closePurchaseConfirm = () => {
-    purchaseLockRef.current = false;
-    setIsSubmittingPurchase(false);
-    setConfirmItem(null);
   };
 
   const handleConfirmPurchase = () => {
@@ -313,15 +321,14 @@ function StorePage() {
             <motion.article
               key={item.id}
               whileHover={{ y: -4 }}
-              className={`dx-surface-card flex flex-col justify-between rounded-3xl border-2 bg-white p-5 shadow-md ${
-                isEquipped
+              className={`dx-surface-card flex flex-col justify-between rounded-3xl border-2 bg-white p-5 shadow-md ${isEquipped
                   ? 'border-teal-400 ring-2 ring-teal-200/70'
                   : isOwned
                     ? 'border-teal-300'
                     : canBuy
                       ? 'border-amber-300 shadow-lg ring-1 ring-yellow-200/60'
                       : 'border-indigo-100'
-              }`}
+                }`}
             >
               <div>
                 <RewardItemIllustration
@@ -406,33 +413,35 @@ function StorePage() {
           );
         })}
 
-        {/* Disabled Gift Cards Teaser Card */}
-        <article className="flex flex-col justify-between rounded-3xl border-2 border-dashed border-slate-300 bg-slate-100/80 p-5 opacity-85">
-          <div>
-            <div className="flex h-28 items-center justify-center rounded-2xl bg-slate-200 text-slate-500">
-              <Gift className="h-10 w-10" />
+        {/* Disabled Gift Cards Teaser Card (shown on unfiltered view only) */}
+        {!hasActiveFilters && (
+          <article className="flex flex-col justify-between rounded-3xl border-2 border-dashed border-slate-300 bg-slate-100/80 p-5 opacity-85">
+            <div>
+              <div className="flex h-28 items-center justify-center rounded-2xl bg-slate-200 text-slate-500">
+                <Gift className="h-10 w-10" />
+              </div>
+              <span className="mt-3 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900">
+                Future Partner Rewards
+              </span>
+              <h2 className="mt-2 font-heading text-base font-extrabold text-slate-700">
+                Book &amp; Gift Card Vouchers
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Gift cards: coming soon, requires parent approval. Not distributed in v1 prototype.
+              </p>
             </div>
-            <span className="mt-3 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900">
-              Future Partner Rewards
-            </span>
-            <h2 className="mt-2 font-heading text-base font-extrabold text-slate-700">
-              Book &amp; Gift Card Vouchers
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Gift cards: coming soon, requires parent approval. Not distributed in v1 prototype.
-            </p>
-          </div>
-          <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3">
-            <span className="text-xs font-bold text-slate-500">Requires Parent PIN</span>
-            <button
-              type="button"
-              disabled
-              className="cursor-not-allowed rounded-full bg-slate-300 px-3.5 py-1.5 font-heading text-xs font-bold text-slate-600"
-            >
-              Coming Soon
-            </button>
-          </div>
-        </article>
+            <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3">
+              <span className="text-xs font-bold text-slate-500">Requires Parent PIN</span>
+              <button
+                type="button"
+                disabled
+                className="cursor-not-allowed rounded-full bg-slate-300 px-3.5 py-1.5 font-heading text-xs font-bold text-slate-600"
+              >
+                Coming Soon
+              </button>
+            </div>
+          </article>
+        )}
       </div>
 
       {/* Confirm Purchase Dialog */}
@@ -441,6 +450,10 @@ function StorePage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-indigo-950/60 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="dx-store-confirm-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closePurchaseConfirm();
+          }}
         >
           <motion.div
             initial={{ scale: 0.92, opacity: 0 }}
@@ -448,6 +461,7 @@ function StorePage() {
             className="relative w-full max-w-md rounded-3xl border-2 border-amber-300 bg-white p-6 shadow-2xl"
           >
             <button
+              ref={confirmCloseBtnRef}
               type="button"
               onClick={closePurchaseConfirm}
               aria-label="Cancel purchase"
@@ -460,7 +474,10 @@ function StorePage() {
               <Sparkles className="h-3.5 w-3.5" />
               Confirm Purchase
             </span>
-            <h2 className="mt-3 font-heading text-xl font-extrabold text-indigo-950">
+            <h2
+              id="dx-store-confirm-title"
+              className="mt-3 font-heading text-xl font-extrabold text-indigo-950"
+            >
               {isConfirmConsumable ? `Buy ${confirmItem.name}?` : `Unlock ${confirmItem.name}?`}
             </h2>
             <p className="mt-2 text-sm text-slate-600">

@@ -25,7 +25,7 @@ import { useGame } from '../context/useGame';
 import { ACHIEVEMENTS_CATALOG } from '../data/achievements';
 import { QUEST_DEFINITIONS } from '../data/quests';
 import { STORE_ITEMS } from '../data/rewards';
-import { ALL_JOURNEY_NODES } from '../data/worlds';
+import { ALL_PLAYABLE_NODES } from '../data/lessons';
 import { getLocalDayKey } from '../utils/dates';
 import CoinBadge from '../components/common/CoinBadge';
 import StreakTrackerCard from '../components/common/StreakTrackerCard';
@@ -132,15 +132,27 @@ function ProfilePage() {
   const avgAccuracyDisplay = accuracyStats.hasData ? `${accuracyStats.avgAccuracy}%` : '—';
   const bestAccuracyDisplay = accuracyStats.hasData ? `${accuracyStats.bestAccuracy}%` : '—';
 
-  const unlockedFramesAndSkins = STORE_ITEMS.filter(
+  const unlockedCustomizations = STORE_ITEMS.filter(
     (item) =>
+      !item.consumable &&
       ownedItemIds.includes(item.id) &&
-      (item.equipType === 'frame' || item.equipType === 'skin')
+      ['frame', 'skin', 'theme', 'collectible'].includes(item.equipType)
   );
+  const equippedThemeItem = equipped.theme
+    ? STORE_ITEMS.find((i) => i.equipType === 'theme' && i.equipValue === equipped.theme)
+    : null;
+  const equippedCollectibleItem = equipped.collectible
+    ? STORE_ITEMS.find((i) => i.equipType === 'collectible' && i.equipValue === equipped.collectible)
+    : null;
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[32px] border-2 border-indigo-200 bg-gradient-to-r from-[#23328c] via-purple-600 to-teal-600 p-6 text-white shadow-xl sm:p-8">
+      <section
+        className={`rounded-[32px] border-2 p-6 text-white shadow-xl sm:p-8 ${equipped.theme === 'aurora'
+          ? 'border-cyan-300 bg-gradient-to-r from-cyan-600 via-indigo-700 to-fuchsia-600 ring-2 ring-cyan-200/60'
+          : 'border-indigo-200 bg-gradient-to-r from-[#23328c] via-purple-600 to-teal-600'
+          }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div className="flex flex-wrap items-center gap-5">
             <span
@@ -158,6 +170,16 @@ function ProfilePage() {
                 <span className="rounded-full bg-white/20 px-3 py-0.5 text-xs font-semibold">
                   {user.gradeLabel}
                 </span>
+                {equipped.theme && (
+                  <span className="rounded-full bg-teal-400/25 px-3 py-0.5 text-xs font-bold text-teal-100">
+                    Theme: {equippedThemeItem?.name || equipped.theme}
+                  </span>
+                )}
+                {equipped.collectible && (
+                  <span className="rounded-full bg-amber-300/25 px-3 py-0.5 text-xs font-bold text-yellow-200">
+                    Collectible: {equippedCollectibleItem?.name || equipped.collectible}
+                  </span>
+                )}
               </div>
               <h1 className="mt-1.5 font-heading text-2xl font-extrabold text-white sm:text-3xl">
                 {user.displayName} (@{user.username})
@@ -409,11 +431,10 @@ function ProfilePage() {
                   setBadgeFilter(tab.id);
                   setSelectedBadgeId(null);
                 }}
-                className={`rounded-full px-4 py-1.5 font-heading text-xs font-bold transition ${
-                  badgeFilter === tab.id
-                    ? 'bg-indigo-600 text-white shadow'
-                    : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-indigo-50'
-                }`}
+                className={`rounded-full px-4 py-1.5 font-heading text-xs font-bold transition ${badgeFilter === tab.id
+                  ? 'bg-indigo-600 text-white shadow'
+                  : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-indigo-50'
+                  }`}
               >
                 {tab.label}
               </button>
@@ -451,24 +472,21 @@ function ProfilePage() {
                     }
                     aria-label={ach.title}
                     aria-pressed={isSelected}
-                    className={`relative inline-flex h-14 w-14 items-center justify-center rounded-2xl border-2 transition ${
-                      isUnlocked
-                        ? 'border-amber-300 bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500 text-white shadow-md'
-                        : 'border-slate-300 bg-white text-slate-400 hover:border-indigo-300 hover:text-indigo-500'
-                    } ${
-                      isSelected
+                    className={`relative inline-flex h-14 w-14 items-center justify-center rounded-2xl border-2 transition ${isUnlocked
+                      ? 'border-amber-300 bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500 text-white shadow-md'
+                      : 'border-slate-300 bg-white text-slate-400 hover:border-indigo-300 hover:text-indigo-500'
+                      } ${isSelected
                         ? 'ring-4 ring-indigo-500/45 ring-offset-2'
                         : ''
-                    }`}
+                      }`}
                   >
                     <BadgeIcon className="h-6 w-6" />
 
                     {/* Tiny corner status dot/lock */}
                     <span
                       aria-hidden="true"
-                      className={`absolute -right-1 -top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-white text-white shadow-xs ${
-                        isUnlocked ? 'bg-teal-500' : 'bg-slate-400'
-                      }`}
+                      className={`absolute -right-1 -top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-white text-white shadow-xs ${isUnlocked ? 'bg-teal-500' : 'bg-slate-400'
+                        }`}
                     >
                       {isUnlocked ? (
                         <CheckCircle2 className="h-3 w-3" />
@@ -510,20 +528,18 @@ function ProfilePage() {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.98 }}
                   transition={{ duration: 0.2 }}
-                  className={`rounded-3xl border-2 p-5 shadow-md ${
-                    isUnlocked
-                      ? 'border-amber-300 bg-gradient-to-br from-amber-50/90 via-white to-teal-50/50'
-                      : 'border-indigo-200 bg-indigo-50/40'
-                  }`}
+                  className={`rounded-3xl border-2 p-5 shadow-md ${isUnlocked
+                    ? 'border-amber-300 bg-gradient-to-br from-amber-50/90 via-white to-teal-50/50'
+                    : 'border-indigo-200 bg-indigo-50/40'
+                    }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex items-start gap-4">
                       <span
-                        className={`inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl shadow-md ${
-                          isUnlocked
-                            ? 'bg-gradient-to-br from-yellow-400 to-orange-500 text-white'
-                            : 'bg-slate-200 text-slate-600'
-                        }`}
+                        className={`inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl shadow-md ${isUnlocked
+                          ? 'bg-gradient-to-br from-yellow-400 to-orange-500 text-white'
+                          : 'bg-slate-200 text-slate-600'
+                          }`}
                       >
                         {isUnlocked ? (
                           <SelectedIcon className="h-7 w-7" />
@@ -537,11 +553,10 @@ function ProfilePage() {
                             {selectedBadge.category}
                           </span>
                           <span
-                            className={`rounded-full px-2.5 py-0.5 font-heading text-[10px] font-extrabold ${
-                              isUnlocked
-                                ? 'bg-teal-100 text-teal-800'
-                                : 'bg-slate-200 text-slate-700'
-                            }`}
+                            className={`rounded-full px-2.5 py-0.5 font-heading text-[10px] font-extrabold ${isUnlocked
+                              ? 'bg-teal-100 text-teal-800'
+                              : 'bg-slate-200 text-slate-700'
+                              }`}
                           >
                             {isUnlocked ? 'Unlocked & Rewarded ✓' : 'Locked'}
                           </span>
@@ -577,11 +592,10 @@ function ProfilePage() {
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
                         style={{ width: `${pct}%` }}
-                        className={`h-full rounded-full transition-all ${
-                          isUnlocked
-                            ? 'bg-gradient-to-r from-amber-400 to-teal-500'
-                            : 'bg-indigo-500'
-                        }`}
+                        className={`h-full rounded-full transition-all ${isUnlocked
+                          ? 'bg-gradient-to-r from-amber-400 to-teal-500'
+                          : 'bg-indigo-500'
+                          }`}
                       />
                     </div>
                   </div>
@@ -596,16 +610,16 @@ function ProfilePage() {
         </AnimatePresence>
       </section>
 
-      {/* Unlocked Frames + Recent Learning Activity */}
+      {/* Unlocked Customizations + Recent Learning Activity */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section className="dx-surface-card rounded-3xl border border-indigo-100 bg-white p-6 shadow-lg lg:col-span-6">
           <h2 className="mb-3 font-heading text-lg font-extrabold text-indigo-950">
-            Unlocked Frames &amp; Skins
+            Unlocked Frames, Themes &amp; Collectibles
           </h2>
-          {unlockedFramesAndSkins.length === 0 ? (
+          {unlockedCustomizations.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs text-slate-600">
               <Sparkles className="mx-auto mb-2 h-6 w-6 text-indigo-500" />
-              <p>No custom frames or skins unlocked yet.</p>
+              <p>No custom frames, themes, or collectibles unlocked yet.</p>
               <Link
                 to="/store"
                 className="mt-2 inline-block font-heading font-bold text-indigo-700 hover:underline"
@@ -615,16 +629,21 @@ function ProfilePage() {
             </div>
           ) : (
             <div className="space-y-2.5">
-              {unlockedFramesAndSkins.map((item) => {
+              {unlockedCustomizations.map((item) => {
                 const active = equipped[item.equipType] === item.equipValue;
                 return (
                   <div
                     key={item.id}
                     className="flex items-center justify-between rounded-2xl border border-slate-200 p-3 text-xs"
                   >
-                    <span className="font-heading font-bold text-indigo-950">
-                      {item.name}
-                    </span>
+                    <div>
+                      <span className="font-heading font-bold text-indigo-950">
+                        {item.name}
+                      </span>
+                      <span className="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-700">
+                        {item.equipType}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       onClick={() => equipStoreItem(item)}
@@ -649,7 +668,7 @@ function ProfilePage() {
           <div className="space-y-2.5">
             {recentEntries.length > 0 ? (
               recentEntries.map(([nodeId, meta]) => {
-                const node = ALL_JOURNEY_NODES.find((n) => n.id === nodeId);
+                const node = ALL_PLAYABLE_NODES.find((n) => n.id === nodeId);
                 return (
                   <div
                     key={nodeId}

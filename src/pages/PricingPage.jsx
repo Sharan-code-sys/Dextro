@@ -10,12 +10,12 @@ const PLANS = [
     price: '₹0',
     period: 'Forever Demo',
     badge: 'Try Everything',
-    description: 'Start exploring Discovery Island, daily quests, and core practice mini-games.',
+    description: 'Start exploring Discovery Island, daily quests, and all 5 Practice Arena stages.',
     features: [
       'Discovery Island & Knowledge Forest access',
       'XP, DEX Coins & Daily Streak tracking',
-      '4 Practice Arena mini-games',
-      '10 DEXTRO AI Tutor demo credits/day',
+      '5 Practice Arena stages + 24h circuit timer',
+      '5 daily DEXTRO AI Tutor demo credits',
     ],
     cta: 'Start Free Demo',
     to: '/signup',
@@ -28,10 +28,10 @@ const PLANS = [
     price: '₹149',
     period: '/month (Demo)',
     badge: 'Most Popular',
-    description: 'Full CBSE Maths & Science paths across Foundation and Explorer bands.',
+    description: 'Multi-subject Maths, Science, English, Social Science & CS across Classes 1–10.',
     features: [
-      'All 6 Learning Worlds (Classes 1–10)',
-      'Unlimited Practice & Chapter Checkpoints',
+      'Foundation & Explorer paths (Classes 1–10)',
+      '5-Stage Practice Arena & Checkpoints',
       'Full Rewards Store cosmetics & frames',
       'Parent Dashboard progress summaries',
     ],
@@ -45,12 +45,12 @@ const PLANS = [
     name: 'DEXTRO Premium',
     price: '₹299',
     period: '/month (Demo)',
-    badge: 'Achiever + AI',
-    description: 'Complete Classes 1–12 streams, formula revision, and expanded AI guidance.',
+    badge: 'Classes 11–12',
+    description: 'Complete Classes 1–12 streams (PCM/PCB, Commerce, Humanities) & analytics.',
     features: [
-      'Everything in Plus + Classes 11–12 Achiever',
-      'Formula mastery & timed mock drills',
-      'Expanded Dex companion evolutions',
+      'Everything in Plus + Classes 11–12 Streams',
+      'Concept briefings & formula revision drills',
+      '5 daily Dex AI Tutor prompts (all subjects)',
       'Detailed Recharts learning analytics',
     ],
     cta: 'Preview Premium Demo',
@@ -81,6 +81,9 @@ const PLANS = [
 function PricingPage() {
   return (
     <div className="min-h-screen px-4 py-8 sm:px-6">
+      <a href="#main-content" className="dx-skip-link">
+        Skip to main content
+      </a>
       <header className="mx-auto mb-10 flex max-w-6xl items-center justify-between gap-4">
         <Link to="/">
           <BrandLogo showTagline />
@@ -92,15 +95,13 @@ function PricingPage() {
           >
             Login
           </Link>
-          <Link to="/signup">
-            <GameButton variant="primary" size="sm">
-              Sign Up Free
-            </GameButton>
-          </Link>
+          <GameButton to="/signup" variant="primary" size="sm">
+            Sign Up Free
+          </GameButton>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl">
         <div className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-yellow-100 px-3.5 py-1 font-heading text-xs font-extrabold text-amber-950">
             <Sparkles className="h-3.5 w-3.5 text-orange-600" />
@@ -163,16 +164,15 @@ function PricingPage() {
                     {plan.cta}
                   </GameButton>
                 ) : (
-                  <Link to={plan.to}>
-                    <GameButton
-                      variant={plan.featured ? 'primary' : 'secondary'}
-                      size="md"
-                      className="w-full"
-                    >
-                      {plan.cta}
-                      <ArrowRight className="h-4 w-4" />
-                    </GameButton>
-                  </Link>
+                  <GameButton
+                    to={plan.to}
+                    variant={plan.featured ? 'primary' : 'secondary'}
+                    size="md"
+                    className="w-full"
+                  >
+                    {plan.cta}
+                    <ArrowRight className="h-4 w-4" />
+                  </GameButton>
                 )}
               </div>
             </article>

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 
 const VARIANTS = {
@@ -36,8 +37,26 @@ function GameButton({
   className = '',
   onClick,
   type = 'button',
+  to,
   ...rest
 }) {
+  const classes = `dx-btn-sheen relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-full font-heading font-bold tracking-tight transition-all focus-visible:ring-4 focus-visible:ring-yellow-300 ${VARIANTS[variant] || VARIANTS.primary
+    } ${SIZES[size] || SIZES.md} ${selected ? 'ring-4 ring-yellow-300 ring-offset-2' : ''
+    } ${disabled ? 'cursor-not-allowed opacity-50 saturate-50' : ''} ${className}`;
+
+  if (to && !disabled) {
+    return (
+      <Link
+        to={to}
+        onClick={onClick}
+        className={`${classes} hover:-translate-y-0.5 active:translate-y-px`}
+        {...rest}
+      >
+        {children}
+      </Link>
+    );
+  }
+
   return (
     <motion.button
       type={type}
@@ -46,13 +65,7 @@ function GameButton({
       whileHover={disabled ? undefined : { y: -2, scale: 1.02 }}
       whileTap={disabled ? undefined : { scale: 0.97, y: 1 }}
       transition={{ type: 'spring', stiffness: 450, damping: 24 }}
-      className={`dx-btn-sheen relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-full font-heading font-bold tracking-tight transition-all focus-visible:ring-4 focus-visible:ring-yellow-300 ${
-        VARIANTS[variant] || VARIANTS.primary
-      } ${SIZES[size] || SIZES.md} ${
-        selected ? 'ring-4 ring-yellow-300 ring-offset-2' : ''
-      } ${
-        disabled ? 'cursor-not-allowed opacity-50 saturate-50' : ''
-      } ${className}`}
+      className={classes}
       {...rest}
     >
       {children}

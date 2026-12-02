@@ -86,7 +86,7 @@ function DextroRouterShell() {
   }, [band, themeMode, reducedMotionFlag, largerTextFlag, dyslexiaFlag]);
 
   return (
-    <MotionConfig reducedMotion={settings?.reducedMotion ? 'always' : 'never'}>
+    <MotionConfig reducedMotion={settings?.reducedMotion ? 'always' : 'user'}>
       <div
         data-band={band}
         data-theme={themeMode}
@@ -104,80 +104,80 @@ function DextroRouterShell() {
               />
             }
           >
-          <Routes>
-            <Route element={<PublicLayout />}>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/pricing" element={<PricingPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/signup" element={<SignupPage />} />
-            </Route>
-
-            <Route element={<ProtectedRoute />}>
-              <Route element={<AppLayout onOpenAskDex={() => setAskDexOpen(true)} />}>
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/journey" element={<JourneyPage />} />
-                <Route path="/lesson/:lessonId" element={<LessonPage />} />
-                <Route path="/practice" element={<PracticePage />} />
-                <Route path="/quests" element={<QuestsPage />} />
-                <Route path="/store" element={<StorePage />} />
-                <Route path="/leaderboard" element={<LeaderboardPage />} />
-                <Route path="/profile" element={<ProfilePage />} />
-                <Route path="/friends" element={<FriendsPage />} />
-                <Route path="/notifications" element={<NotificationsPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/ai-tutor" element={<AiTutorPage />} />
-                <Route path="/parent" element={<ParentDashboardPage />} />
+            <Routes>
+              <Route element={<PublicLayout />}>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/pricing" element={<PricingPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/signup" element={<SignupPage />} />
               </Route>
-            </Route>
 
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Suspense>
-      </ErrorBoundary>
+              <Route element={<ProtectedRoute />}>
+                <Route element={<AppLayout onOpenAskDex={() => setAskDexOpen(true)} />}>
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/journey" element={<JourneyPage />} />
+                  <Route path="/lesson/:lessonId" element={<LessonPage />} />
+                  <Route path="/practice" element={<PracticePage />} />
+                  <Route path="/quests" element={<QuestsPage />} />
+                  <Route path="/store" element={<StorePage />} />
+                  <Route path="/leaderboard" element={<LeaderboardPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/friends" element={<FriendsPage />} />
+                  <Route path="/notifications" element={<NotificationsPage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/ai-tutor" element={<AiTutorPage />} />
+                  <Route path="/parent" element={<ParentDashboardPage />} />
+                </Route>
+              </Route>
 
-      <LevelUpModal
-        event={levelUpEvent}
-        onClose={dismissLevelUp}
-        soundEnabled={Boolean(settings?.soundEnabled)}
-      />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
 
-      <AchievementUnlockModal
-        achievement={achievementPopup}
-        onClose={dismissAchievementPopup}
-        soundEnabled={Boolean(settings?.soundEnabled)}
-      />
+        <LevelUpModal
+          event={levelUpEvent}
+          onClose={dismissLevelUp}
+          soundEnabled={Boolean(settings?.soundEnabled)}
+        />
 
-      {askDexOpen && <AskDexDrawer onClose={() => setAskDexOpen(false)} />}
+        <AchievementUnlockModal
+          achievement={achievementPopup}
+          onClose={dismissAchievementPopup}
+          soundEnabled={Boolean(settings?.soundEnabled)}
+        />
 
-      <AnimatePresence>
-        {transitionRoute && (
-          <RouteLoader
-            key={transitionRoute}
-            overlay
-            routePath={transitionRoute}
-            band={band}
-          />
-        )}
-      </AnimatePresence>
+        {askDexOpen && <AskDexDrawer onClose={() => setAskDexOpen(false)} />}
 
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            key={toast.id}
-            initial={{ opacity: 0, y: 24, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16 }}
-            role="status"
-            aria-live="polite"
-            className="fixed bottom-20 right-4 z-50 flex max-w-sm items-center gap-2.5 rounded-2xl border-2 border-indigo-200 bg-white px-4 py-3 font-heading text-xs font-bold text-indigo-950 shadow-2xl lg:bottom-5 lg:right-5"
-          >
-            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-teal-500 text-white">
-              <Sparkles className="h-4 w-4" />
-            </span>
-            <span>{toast.message}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        <AnimatePresence>
+          {transitionRoute && (
+            <RouteLoader
+              key={transitionRoute}
+              overlay
+              routePath={transitionRoute}
+              band={band}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              key={toast.id}
+              initial={{ opacity: 0, y: 24, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16 }}
+              role="status"
+              aria-live="polite"
+              className="fixed bottom-24 right-4 z-50 flex max-w-sm items-center gap-2.5 rounded-2xl border-2 border-indigo-200 bg-white px-4 py-3 font-heading text-xs font-bold text-indigo-950 shadow-2xl lg:bottom-5 lg:right-5"
+            >
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-teal-500 text-white">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <span>{toast.message}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </MotionConfig>
   );
